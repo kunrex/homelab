@@ -44,8 +44,9 @@ RUN add-apt-repository ppa:zhangsongcui3371/fastfetch \
     && apt-get update && apt-get install -y fastfetch
 
 # Install Node.js
-RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
-    && apt-get update && apt-get install -y nodejs \
+RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
+    && apt-get update \
+    && apt-get install -y nodejs \
     && npm install -g npm@latest
 
 # Install nvim
@@ -132,14 +133,15 @@ RUN mkdir -p /home/$WORKSPACE_USER/.npm-global \
 ENV PATH="/home/$WORKSPACE_USER/.npm-global/bin:$PATH"
 
 # Install pnpm
+ENV PNPM_HOME="/home/$WORKSPACE_USER/.local/share/pnpm"
+ENV GOPATH="/home/$WORKSPACE_USER/go"
+
+ENV PATH="$PNPM_HOME/bin:$GOPATH/bin:/home/$WORKSPACE_USER/.venv/bin:$PATH"
+
 RUN npm install -g pnpm
 
-ENV PATH="/home/$WORKSPACE_USER/.venv/bin:$PATH"
-ENV GOPATH="/home/$WORKSPACE_USER/go"
-ENV PATH="$GOPATH/bin:$PATH"
-
-# Install OpenCode
-RUN npm install -g opencode-ai
+# Install Pi
+RUN pnpm add -g --ignore-scripts @earendil-works/pi-coding-agent
 
 # Add PATH to path
 RUN echo "export PATH=\$PATH:$PATH:" >> /home/$WORKSPACE_USER/.path

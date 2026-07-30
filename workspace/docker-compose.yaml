@@ -52,7 +52,6 @@ services:
         - WORKSPACE_UID=${UID}
         - WORKSPACE_GID=${GID}
         - WORKSPACE_USER=${WORKSPACE_USER}
-        - WORKSPACE_PASSWORD=${WORKSPACE_PASSWORD}
     container_name: workspace
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock

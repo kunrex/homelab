@@ -87,7 +87,7 @@ RUN curl -sSfL https://raw.githubusercontent.com/ajeetdsouza/zoxide/main/install
 
 # Install fzf
 RUN curl -L https://github.com/junegunn/fzf/releases/download/0.48.0/fzf-0.48.0-linux_amd64.tar.gz -o /tmp/fzf.tar.gz \
-    && tar -xzf /tmp/fzf.tar.gz -C /usr/local/bin \ 
+    && tar -xzf /tmp/fzf.tar.gz -C /usr/local/bin \
     && rm /tmp/fzf.tar.gz
 
 # Install oh-my-posh
@@ -100,19 +100,19 @@ RUN wget https://github.com/bcicen/ctop/releases/download/v0.7.7/ctop-0.7.7-linu
 ARG WORKSPACE_UID
 ARG WORKSPACE_GID
 ARG WORKSPACE_USER
-ARG WORKSPACE_PASSWORD
 ENV WORKSPACE_USER=$WORKSPACE_USER
 
 ARG DOCKER_GID
 
-RUN groupadd -g $WORKSPACE_GID $WORKSPACE_USER \
+RUN --mount=type=secret,id=workspace_password,env=WORKSPACE_PASSWORD \
+    groupadd -g $WORKSPACE_GID $WORKSPACE_USER \
     && useradd -m -s /bin/bash -u $WORKSPACE_UID -g $WORKSPACE_GID $WORKSPACE_USER \
-    && echo "${WORKSPACE_USER}:${WORKSPACE_PASSWORD}" | chpasswd 
+    && echo "${WORKSPACE_USER}:${WORKSPACE_PASSWORD}" | chpasswd
 
 # Optional, give sudo and docker permissions
 RUN groupmod -g $DOCKER_GID docker \
     && usermod -aG sudo $WORKSPACE_USER \
-    && usermod -aG $DOCKER_GID $WORKSPACE_USER 
+    && usermod -aG $DOCKER_GID $WORKSPACE_USER
 
 COPY ./scripts /home/$WORKSPACE_USER
 RUN chown -R $WORKSPACE_USER:$WORKSPACE_USER /home/$WORKSPACE_USER

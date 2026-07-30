@@ -45,6 +45,8 @@ services:
   workspace:
     build:
       context: .
+      secrets:
+        - workspace_password
       args:
         - DOCKER_GID=${DOCKER_GID}
         - WORKSPACE_UID=${UID}
@@ -61,6 +63,10 @@ services:
     depends_on:
       - syncthing-sidecar
     restart: unless-stopped
+
+secrets:
+  workspace_password: 
+    environment: WORKSPACE_PASSWORD
 
 networks:
   localhost:

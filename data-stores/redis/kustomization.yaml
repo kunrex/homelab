@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - deployment.yaml
+  - service.yaml
+  - volume.yaml
+secretGenerator: # generates the secrets from the file
+  - name: redis-acl
+    files:
+      - users.acl
+configMapGenerator: # generates the config maps from the file
+  - name: redis-config
+    files:
+      - redis.conf
+generatorOptions:
+  disableNameSuffixHash: true # disables a hash suffix for the generated files

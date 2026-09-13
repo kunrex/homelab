@@ -1,0 +1,125 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: workspace-deployment
+  labels:
+    app: workspace
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: workspace
+  template:
+    metadata:
+      labels:
+        app: workspace
+    spec:
+      containers:
+      - name: workspace
+        image: docker.io/library/sandbox:v1
+        ports:
+        - containerPort: 22
+        env:
+        - name: WORKSPACE_UID
+          valueFrom:
+            configMapKeyRef:
+              name: workspace-config
+              key: WORKSPACE_UID
+        - name: WORKSPACE_GID
+          valueFrom:
+            configMapKeyRef:
+              name: workspace-config
+              key: WORKSPACE_GID
+        - name: PUID
+          valueFrom:
+            configMapKeyRef:
+              name: workspace-config
+              key: WORKSPACE_UID
+        - name: PGID
+          valueFrom:
+            configMapKeyRef:
+              name: workspace-config
+              key: WORKSPACE_GID
+        - name: DOCKER_GID
+          valueFrom:
+            configMapKeyRef:
+              name: workspace-config
+              key: DOCKER_GID
+        - name: WORKSPACE_USER
+          valueFrom:
+            configMapKeyRef:
+              name: workspace-config
+              key: WORKSPACE_USER
+        volumeMounts:
+        - name: docker-sock
+          mountPath: /var/run/docker.sock
+        - name: ssh
+          mountPath: /mnt/persistent/ssh
+        - name: config
+          mountPath: /mnt/persistent/config
+        - name: workspace
+          mountPath: /mnt/persistent/workspace
+      - name: syncthing
+        image: syncthing/syncthing:latest
+        ports:
+        - name: syncthing-gui
+          containerPort: 8384
+          protocol: TCP
+        - name: sync-tcp
+          containerPort: 22000
+          protocol: TCP
+        - name: sync-udp
+          containerPort: 22000
+          protocol: UDP
+        - name: discovery-udp
+          containerPort: 21027
+          protocol: UDP
+        securityContext:
+          capabilities:
+            add:
+            - SYS_ADMIN
+        volumeMounts:
+        - name: workspace
+          mountPath: /var/syncthing
+        env:
+        - name: WORKSPACE_UID
+          valueFrom:
+            configMapKeyRef:
+              name: workspace-config
+              key: WORKSPACE_UID
+        - name: WORKSPACE_GID
+          valueFrom:
+            configMapKeyRef:
+              name: workspace-config
+              key: WORKSPACE_GID
+        - name: PUID
+          valueFrom:
+            configMapKeyRef:
+              name: workspace-config
+              key: WORKSPACE_UID
+        - name: PGID
+          valueFrom:
+            configMapKeyRef:
+              name: workspace-config
+              key: WORKSPACE_GID
+        - name: DOCKER_GID
+          valueFrom:
+            configMapKeyRef:
+              name: workspace-config
+              key: DOCKER_GID
+        - name: TZ
+          value: "Etc/UTC"
+      volumes:
+      - name: docker-sock
+        hostPath:
+          path: /var/run/docker.sock
+          type: Socket
+      - name: ssh
+        persistentVolumeClaim:
+          claimName: ssh-data
+      - name: config
+        persistentVolumeClaim:
+          claimName: config-data
+      - name: workspace
+        persistentVolumeClaim:
+          claimName: workspace-data

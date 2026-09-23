@@ -1,0 +1,43 @@
+vikunja:
+  persistence:
+    data:
+      enabled: true
+      accessMode: ReadWriteOnce
+      size: 10Gi
+      mountPath: /app/vikunja/files
+    database: # Disale SQLite
+      enabled: false
+  ingress:
+    main:
+      enabled: true
+      ingressClassName: tailscale # Instructs the tailscale operator to manage Ingress
+      hosts:
+        - host: vikunja 
+          paths:
+            - path: /
+              pathType: Prefix
+      tls:
+        - hosts:
+            - vikunka
+  configMaps:
+    config:
+      enabled: true
+      data:
+        config.yml: |
+          service:
+            publicurl: "https://vikunja.<tailnet>.ts.net" # Public browser url for Vikunja.
+            enableregistration: false
+          cors:
+            enable: true
+            origins:
+              - "https://vikunja.<tailnet>.ts.net" # must match the publicURL.
+  env:
+    VIKUNJA_DATABASE_TYPE: postgres
+    VIKUNJA_DATABASE_HOST: "postgres"
+    VIKUNJA_DATABASE_DATABASE: vikunja
+    VIKUNJA_DATABASE_USER: vikunja
+    VIKUNJA_DATABASE_PASSWORD: 
+      valueFrom:
+        secretKeyRef:
+          name: vikunja-env
+          key: POSTGRES_PASSWORD

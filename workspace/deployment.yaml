@@ -57,6 +57,8 @@ spec:
           mountPath: /mnt/persistent/ssh
         - name: config
           mountPath: /mnt/persistent/config
+        - name: gpg
+          mountPath: /mnt/persistent/gpg
         - name: workspace
           mountPath: /mnt/persistent/workspace
       - name: syncthing
@@ -120,6 +122,9 @@ spec:
       - name: config
         persistentVolumeClaim:
           claimName: config-data
+      - name: gpg
+        persistentVolumeClaim:
+          claimName: gpg-data
       - name: workspace
         persistentVolumeClaim:
           claimName: workspace-data

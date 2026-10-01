@@ -12,7 +12,7 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN apt-get update && apt-get -y upgrade \
     && apt-get install -y openssh-server \
     # Utils
-    && apt-get install -y mc btop iotop ncdu tar zip nano vim bash sudo sed wget ca-certificates curl unzip gnupg build-essential git ninja-build gettext cmake fd-find ripgrep gh age byobu software-properties-common bat tmux \
+    && apt-get install -y mc btop iotop ncdu tar zip nano vim bash sudo sed wget ca-certificates curl unzip gnupg build-essential git ninja-build gettext cmake fd-find ripgrep gh age byobu software-properties-common bat tmux locales \
     # Python
     && apt-get install -y python3 python3-pip python3-venv \
     # Go
@@ -64,6 +64,9 @@ RUN sed -ri "s|^#PermitRootLogin|PermitRootLogin|" /etc/ssh/sshd_config \
     && sed -i "s|PermitRootLogin prohibit-password|PermitRootLogin yes|" /etc/ssh/sshd_config \
     && sed -ri "s|^#?PermitRootLogin\s+.*|PermitRootLogin no|" /etc/ssh/sshd_config \
     && sed -ri "s|UsePAM yes|#UsePAM yes|g" /etc/ssh/sshd_config
+
+# UTF-8
+RUN locale-gen en_US.UTF-8
 
 # Cleaning
 RUN apt-get clean autoclean -y \
@@ -117,6 +120,9 @@ RUN groupmod -g $DOCKER_GID docker \
 
 COPY ./scripts /home/$WORKSPACE_USER
 RUN chown -R $WORKSPACE_USER:$WORKSPACE_USER /home/$WORKSPACE_USER
+
+# locale-gen
+RUN locale-gen "en_US.UTF-8"
 
 USER $WORKSPACE_USER
 WORKDIR /home/$WORKSPACE_USER

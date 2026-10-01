@@ -102,6 +102,8 @@ case ":$PATH:" in
   *) export PATH="$PNPM_HOME/bin:$PATH" ;;
 esac
 
+export LC_ALL=en_US.UTF-8
+
 main() {
     PROMPT_COMMAND='echo -ne "\e[5 q"'  # back to bar when returning to shell
 

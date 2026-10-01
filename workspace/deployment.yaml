@@ -19,6 +19,33 @@ spec:
         image: docker.io/library/sandbox:v1
         ports:
         - containerPort: 22
+        - name: app-3000
+          containerPort: 3000
+          protocol: TCP
+        - name: app-3001
+          containerPort: 3001
+          protocol: TCP
+        - name: app-4173
+          containerPort: 4173
+          protocol: TCP
+        - name: app-4200
+          containerPort: 4200
+          protocol: TCP
+        - name: app-5000
+          containerPort: 5000
+          protocol: TCP
+        - name: app-5173
+          containerPort: 5173
+          protocol: TCP
+        - name: app-8000
+          containerPort: 8000
+          protocol: TCP
+        - name: app-8080
+          containerPort: 8080
+          protocol: TCP
+        - name: app-8081
+          containerPort: 8081
+          protocol: TCP
         env:
         - name: WORKSPACE_UID
           valueFrom:

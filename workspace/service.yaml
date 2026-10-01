@@ -15,6 +15,42 @@ spec:
       protocol: TCP
       port: 22
       targetPort: 22
+    - name: app-3000
+      protocol: TCP
+      port: 3000
+      targetPort: 3000
+    - name: app-3001
+      protocol: TCP
+      port: 3001
+      targetPort: 3001
+    - name: app-4173
+      protocol: TCP
+      port: 4173
+      targetPort: 4173
+    - name: app-4200
+      protocol: TCP
+      port: 4200
+      targetPort: 4200
+    - name: app-5000
+      protocol: TCP
+      port: 5000
+      targetPort: 5000
+    - name: app-5173
+      protocol: TCP
+      port: 5173
+      targetPort: 5173
+    - name: app-8000
+      protocol: TCP
+      port: 8000
+      targetPort: 8000
+    - name: app-8080
+      protocol: TCP
+      port: 8080
+      targetPort: 8080
+    - name: app-8081
+      protocol: TCP
+      port: 8081
+      targetPort: 8081
     - name: syncthing-gui
       protocol: TCP
       port: 8384

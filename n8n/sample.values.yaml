@@ -1,0 +1,56 @@
+ingress:
+  enabled: true
+  className: tailscale
+  hosts:
+    - host: workflows
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - hosts:
+      - workflows
+extraVolumes:
+  - name: entrypoint
+    configMap:
+      name: entrypoint-config
+      defaultMode: 0755
+extraVolumeMounts:
+  - name: entrypoint
+    mountPath: /docker-entrypoint.sh
+    subPath: docker-entrypoint.sh
+secretRefs:
+  existingSecret: "n8n-env"
+database:
+  type: postgresdb
+  useExternal: true
+  host: "postgres"
+  port: 5432
+  database: n8n
+  schema: public
+  user: n8n
+  passwordSecret:
+    name: "n8n-env"
+    key: "POSTGRES_PASSWORD"
+redis:
+  enabled: true
+  useExternal: true
+  host: "redis"
+  prefix: "n8n" 
+  username: "n8n"
+  passwordSecret:
+    name: "n8n-env"
+    key: "REDIS_PASSWORD"
+queueMode:
+  enabled: true
+  workerReplicaCount: 2
+  workerConcurrency: 10
+webhookProcessor:
+  enabled: true
+  replicaCount: 2
+  disableProductionWebhooksOnMainProcess: true
+webhook:
+  url: "https://workflows.<tailnet>.ts.net"
+dnsConfig:
+  options:
+    - name: ndots
+      value: "1"

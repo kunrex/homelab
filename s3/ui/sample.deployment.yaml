@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: s3-deployment
+  labels:
+    app: s3
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: s3
+  template:
+    metadata:
+      labels:
+        app: s3
+    spec:
+      containers:
+      - name: s3
+        image: khairul169/garage-webui:latest
+        ports:
+           - name: http
+             containerPort: 3909
+        env:
+           - name: API_BASE_URL
+             value: "http://garage-admin:3903"
+           - name: S3_ENDPOINT_URL
+             value: "http://garage:3900"
+           - name: S3_REGION
+             value: "garage"
+           - name: API_ADMIN_KEY
+             valueFrom:
+               secretKeyRef:
+                 name: garage-admin-token
+                 key: ADMIN_TOKEN
+           - name: AUTH_USER_PASS
+             valueFrom:
+               secretKeyRef:
+                 name: garage-admin-token
+                 key: AUTH_USER_PASS

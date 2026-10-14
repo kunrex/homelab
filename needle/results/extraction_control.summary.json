@@ -1,0 +1,16 @@
+{
+  "interpretation": "Historical diagnostic, not unseen evaluation. Repetitions are correlated; warm-up excluded.",
+  "strata": {
+    "control": {
+      "trials": 3,
+      "tool_correct": 3,
+      "call_count_correct": 3,
+      "arguments_correct": 3,
+      "required_arguments_correct": 3,
+      "extraction_success": 3,
+      "failures": 0,
+      "http_p50_seconds": 2.770256639458239,
+      "http_p95_seconds": 2.872438537888229
+    }
+  }
+}

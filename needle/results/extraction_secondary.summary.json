@@ -1,0 +1,49 @@
+{
+  "interpretation": "Historical diagnostic, not unseen evaluation. Repetitions are correlated; warm-up excluded.",
+  "strata": {
+    "compound": {
+      "trials": 3,
+      "tool_correct": 3,
+      "call_count_correct": 3,
+      "arguments_correct": 0,
+      "required_arguments_correct": 3,
+      "extraction_success": 0,
+      "failures": 0,
+      "http_p50_seconds": 14.06120349932462,
+      "http_p95_seconds": 14.089325283654034
+    },
+    "distractor_compound": {
+      "trials": 3,
+      "tool_correct": 3,
+      "call_count_correct": 3,
+      "arguments_correct": 3,
+      "required_arguments_correct": 3,
+      "extraction_success": 3,
+      "failures": 0,
+      "http_p50_seconds": 13.533529285341501,
+      "http_p95_seconds": 13.82868486084044
+    },
+    "negation": {
+      "trials": 3,
+      "tool_correct": 3,
+      "call_count_correct": 3,
+      "arguments_correct": 3,
+      "required_arguments_correct": 3,
+      "extraction_success": 3,
+      "failures": 0,
+      "http_p50_seconds": 11.649479516781867,
+      "http_p95_seconds": 11.799274873919785
+    },
+    "typos": {
+      "trials": 3,
+      "tool_correct": 0,
+      "call_count_correct": 0,
+      "arguments_correct": 0,
+      "required_arguments_correct": 0,
+      "extraction_success": 0,
+      "failures": 0,
+      "http_p50_seconds": 13.120711185969412,
+      "http_p95_seconds": 13.415819411166012
+    }
+  }
+}

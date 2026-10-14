@@ -25,4 +25,10 @@ ln -s /mnt/persistent/config "/home/$WORKSPACE_USER/.config"
 ln -s /mnt/persistent/gpg "/home/$WORKSPACE_USER/.gnupg"
 ln -s /mnt/persistent/workspace "/home/$WORKSPACE_USER/development/active"
 
+# Git configuration is available only after the persistent config volume is linked.
+if [ -f "/home/$WORKSPACE_USER/.config/.gitconfig" ]; then
+    ln -sfn "/home/$WORKSPACE_USER/.config/.gitconfig" "/home/$WORKSPACE_USER/.gitconfig"
+    chown -h "$WORKSPACE_USER:$WORKSPACE_USER" "/home/$WORKSPACE_USER/.gitconfig"
+fi
+
 exec "$@"

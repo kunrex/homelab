@@ -17,10 +17,12 @@ RUN apt-get update && apt-get -y upgrade \
     && apt-get install -y python3 python3-pip python3-venv \
     # Go
     && apt-get install -y golang-go \
-    # .NET and Mono
-    && apt-get install -y dotnet-sdk-10.0 aspnetcore-runtime-10.0 mono-complete \
+    # .NET
+    && apt-get install -y dotnet-sdk-10.0 aspnetcore-runtime-10.0 \
     # Net utils
-    && apt-get install -y iputils-ping traceroute telnet dnsutils iperf nmap
+    && apt-get install -y iputils-ping traceroute telnet dnsutils iperf nmap \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
 
 ENV PATH="/usr/local/go:$PATH"
 
@@ -34,20 +36,24 @@ RUN install -m 0755 -d /etc/apt/keyrings \
     && apt-get install -y \
         redis-tools \
         postgresql-client \
-        docker-ce \
         docker-ce-cli \
         docker-compose-plugin \
-        docker-buildx-plugin
+        docker-buildx-plugin \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
 
 # Install fastfetch
 RUN add-apt-repository ppa:zhangsongcui3371/fastfetch \
-    && apt-get update && apt-get install -y fastfetch
+    && apt-get update && apt-get install -y fastfetch \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
 
 # Install Node.js
 RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
     && apt-get update \
     && apt-get install -y nodejs \
-    && npm install -g npm@latest
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
 
 # Install nvim
 RUN curl -LO https://github.com/neovim/neovim/releases/latest/download/nvim-linux-x86_64.tar.gz \
@@ -66,13 +72,13 @@ RUN sed -ri "s|^#PermitRootLogin|PermitRootLogin|" /etc/ssh/sshd_config \
     && sed -ri "s|UsePAM yes|#UsePAM yes|g" /etc/ssh/sshd_config
 
 # UTF-8
-RUN locale-gen en_US.UTF-8
+RUN sed -i 's/^# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen \
+    && locale-gen
 
 # Cleaning
 RUN apt-get clean autoclean -y \
     && apt-get autoremove -y \
-    && rm -rf /var/lib/{apt,dpkg,cache,log}/ \
-    && rm -rf /var/lib/apt/lists/*.lz4 \
+    && rm -rf /var/lib/apt/lists/* \
     && rm -rf /var/log/* \
     && rm -rf /tmp/* \
     && rm -rf /var/tmp/* \
@@ -114,15 +120,18 @@ RUN --mount=type=secret,id=workspace_password,env=WORKSPACE_PASSWORD \
     && echo "${WORKSPACE_USER}:${WORKSPACE_PASSWORD}" | chpasswd
 
 # Optional, give sudo and docker permissions
-RUN groupmod -g $DOCKER_GID docker \
-    && usermod -aG sudo $WORKSPACE_USER \
-    && usermod -aG $DOCKER_GID $WORKSPACE_USER
+RUN if ! getent group "$DOCKER_GID" >/dev/null; then \
+        if getent group docker >/dev/null; then \
+            groupmod -g "$DOCKER_GID" docker; \
+        else \
+            groupadd -g "$DOCKER_GID" docker; \
+        fi; \
+    fi \
+    && usermod -aG sudo "$WORKSPACE_USER" \
+    && usermod -aG "$DOCKER_GID" "$WORKSPACE_USER"
 
 COPY ./scripts /home/$WORKSPACE_USER
 RUN chown -R $WORKSPACE_USER:$WORKSPACE_USER /home/$WORKSPACE_USER
-
-# locale-gen
-RUN locale-gen "en_US.UTF-8"
 
 USER $WORKSPACE_USER
 WORKDIR /home/$WORKSPACE_USER
@@ -132,23 +141,23 @@ RUN mkdir -p /home/$WORKSPACE_USER/.ssh \
     && touch /home/$WORKSPACE_USER/.ssh/known_hosts \
     && mkdir -p /home/$WORKSPACE_USER/.config
 
-# npm setup
-RUN mkdir -p /home/$WORKSPACE_USER/.npm-global \
-    && chown -R $WORKSPACE_USER:$WORKSPACE_USER /home/$WORKSPACE_USER/.npm-global \
-    && npm config set prefix "/home/$WORKSPACE_USER/.npm-global"
-
-ENV PATH="/home/$WORKSPACE_USER/.npm-global/bin:$PATH"
-
 # Install pnpm
 ENV PNPM_HOME="/home/$WORKSPACE_USER/.local/share/pnpm"
 ENV GOPATH="/home/$WORKSPACE_USER/go"
 
 ENV PATH="$PNPM_HOME/bin:$GOPATH/bin:/home/$WORKSPACE_USER/.venv/bin:$PATH"
 
-RUN npm install -g pnpm
+RUN curl -fsSL https://get.pnpm.io | SHELL=/bin/bash sh - \
+    && pnpm config set global-bin-dir "$PNPM_HOME/bin" \
+    && pnpm --version
 
-# Install Pi
-RUN pnpm add -g --ignore-scripts @earendil-works/pi-coding-agent
+# Install Pi and setup pi; prune unused packages in the same layer.
+RUN pnpm add -g --ignore-scripts @earendil-works/pi-coding-agent \
+    && git clone https://github.com/kunrex/pikit.git ~/.pi \
+    && cd ~/.pi \
+    && pnpm install --ignore-scripts \
+    && pnpm approve-builds --all \
+    && pnpm store prune
 
 # Add PATH to path
 RUN echo "export PATH=\$PATH:$PATH:" >> /home/$WORKSPACE_USER/.path

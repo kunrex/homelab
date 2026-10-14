@@ -1,2 +1,4 @@
 config.env
 secrets.env
+.pi/*
+.DS_Store

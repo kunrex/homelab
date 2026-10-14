@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
       - name: workspace
-        image: docker.io/library/sandbox:v1
+        image: docker.io/library/sandbox:v2
         ports:
         - containerPort: 22
         - name: app-3000

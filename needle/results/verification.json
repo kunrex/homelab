@@ -1,0 +1,48 @@
+{
+  "chat_template_verified": true,
+  "schema_constrained_output": true,
+  "smoke_response": {
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "{\n  \"route\": \"escalate\",\n  \"calls\": [],\n  \"reason\": \"The system does not support sending SMS directly.\",\n  \"question\": \"Can I send an SMS through this interface?\"\n}"
+        }
+      }
+    ],
+    "created": 1791994783,
+    "model": "models/LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
+    "system_fingerprint": "b1-5cdadfc",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 49,
+      "prompt_tokens": 44,
+      "total_tokens": 93,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    },
+    "id": "chatcmpl-QJemFGdPOJJTApZ7ZqGL3GaalAdFjV1J",
+    "timings": {
+      "cache_n": 0,
+      "prompt_n": 44,
+      "prompt_ms": 934.916,
+      "prompt_per_token_ms": 21.24809090909091,
+      "prompt_per_second": 47.06305165383842,
+      "predicted_n": 49,
+      "predicted_ms": 2432.603,
+      "predicted_per_token_ms": 50.679229166666666,
+      "predicted_per_second": 19.731949685172633
+    }
+  },
+  "budget_verified": true,
+  "runtime_limitations": [
+    "CPU-only; single slot; no live tools",
+    "Grammar ensures structure, not routing semantics",
+    "Fixed 384-token generation cap; truncation is an explicit error",
+    "llama.cpp warns URL pattern \\S is unsupported; grammar accepts any URL string, independently enforced by jsonschema validation. Schema does not enforce route invariants; independent validation does."
+  ],
+  "smoke_note": "Compatibility smoke was JSON-shaped but semantically wrong and violated non-clarify question invariant. It used a minimal separate prompt and is not a scored dataset sample."
+}

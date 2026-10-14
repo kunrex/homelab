@@ -1,0 +1,22 @@
+{
+  "prompt_hash": "b79165847b7034c42fe59fa567020bf8e7e562573c37493a20ebb984db80388b",
+  "freeze": {
+    "sha256": {
+      "tools.json": "56d1c0dd37b2a7b0195cfdad826ef2ed769d792a39c2d8f24fdfc670f2061b3b",
+      "mock_context.json": "feedf360ecce78a134d4d779133afe2eb69dab4b94610d5ee8971d06f9944581",
+      "data/cases.json": "07ef1bf7a50b7c99028ffb890f7ccc877af872a633471beeec5d5bfac5f7cc23",
+      "data/evaluation_rules.json": "45f3bb02bf21dac72a4a2e1df8199f03c2660346633a751545e21619871327d4",
+      "evaluation.py": "48e814e3192e2bff65846aa42ccfdcd4c153cca022355cfc8b1eb65854d9d5cb"
+    },
+    "note": "Created before any classification inference. Expected outputs will not be changed based on model answers.",
+    "frozen_at": "2026-10-14T16:13:44.844096+00:00"
+  },
+  "timeout": 60.0,
+  "seed": 20261014,
+  "repetitions": 3,
+  "split": "held_out",
+  "runtime_config_sha256": "d3282fd9937b050be7019c3a6acf50464820fb65e17ff45ec61202a01a5dc125",
+  "server_sha256": "787cd93f90c46f5bba15920cf4673eaecd539debf09407bb1fe1108fbc39389b",
+  "contract_sha256": "a8037bd65dfed199f72b547d6a0e2f01f19cf28d3ca0307366bacca070cfde1d",
+  "evaluator_sha256": "48e814e3192e2bff65846aa42ccfdcd4c153cca022355cfc8b1eb65854d9d5cb"
+}

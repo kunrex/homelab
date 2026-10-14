@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "strings": "strip, collapse whitespace, casefold except URL/object (strip only)",
+  "numbers": "numeric equality; durations already seconds; C/F remain distinct",
+  "defaults": "apply registry defaults before comparison",
+  "independent_calls": "sort canonical JSON calls; compare count and names separately",
+  "argument_variants": "only exact listed normalized variants accepted, no semantic judge",
+  "clarification": "route clarify, nonempty question containing at least one predeclared question_terms substring; conservative lexical proxy, not proof of sufficient question",
+  "required_arguments": "separate projection onto registry required fields; optional arguments still affect full-request success",
+  "reason": "nonempty for every route; semantics not scored",
+  "uncertain": "argument mismatch with correct tool selection flagged for human review, not credited"
+}

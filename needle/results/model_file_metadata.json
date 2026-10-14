@@ -1,0 +1,44 @@
+{
+  "type": "file",
+  "oid": "98e92dac403a4753fe75d30990cdea453d38273e",
+  "size": 730895168,
+  "lfs": {
+    "oid": "b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5",
+    "size": 730895168,
+    "pointerSize": 134
+  },
+  "xetHash": "93e807019ab026414a5c8def0d7815957049512ecd3d629060573d108634cbbb",
+  "path": "LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
+  "lastCommit": {
+    "id": "4e7112f1437070cf9f49aeb93ad965b946029f75",
+    "title": "Upload LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
+    "date": "2026-01-04T15:37:54.000Z"
+  },
+  "securityFileStatus": {
+    "status": "queued",
+    "protectAiScan": {
+      "status": "safe",
+      "message": "This file is vulnerable to threat(s) PAIT-GGUF-100.",
+      "reportLink": "https://insights-db.paloaltonetworks.com/models/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/8ed288026e23958ad9dfa92d53ed773a8eee7125/files?blob-id=98e92dac403a4753fe75d30990cdea453d38273e&utm_source=huggingface"
+    },
+    "avScan": {
+      "status": "safe",
+      "message": "No security issues detected",
+      "reportLink": "https://fdtn.ai/ai-supply-chain/hugging-face?utm_source=huggingface"
+    },
+    "pickleImportScan": {
+      "status": "unscanned",
+      "pickleImports": [],
+      "version": "0.0.0"
+    },
+    "virusTotalScan": {
+      "status": "safe",
+      "message": "0/73 engines detect it as malicious.",
+      "reportLink": "https://www.virustotal.com/gui/file/b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5?utm_source=huggingface"
+    },
+    "jFrogScan": {
+      "status": "queued",
+      "message": ""
+    }
+  }
+}

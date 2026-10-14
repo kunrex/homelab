@@ -1,0 +1,437 @@
+{
+  "requests": 45,
+  "full_success": 3,
+  "route_correct": 6,
+  "valid_responses": 9,
+  "failures": [
+    {
+      "case_id": "local-05",
+      "repetition": 0,
+      "error": "1 validation error for RoutingResult\n  Value error, non-local calls must be empty [type=value_error, input_value={'route': 'escalate', 'ca...hould be set to 22\u00b0C?\"}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\":\"escalate\",\"calls\":[{\"name\":\"thermostat_temperature\",\"arguments\":{\"room\":\"bedroom\",\"temperature\":22,\"unit\":\"C\"}}], \"reason\": \"Adjusting thermostat settings requires direct control over a device, which is supported but depends on available tools.\", \"question\": \"Which room's thermostat should be set to 22\u00b0C?\"}"
+    },
+    {
+      "case_id": "escalate-02",
+      "repetition": 1,
+      "error": "1 validation error for RoutingResult\n  Value error, non-local calls must be empty [type=value_error, input_value={'route': 'escalate', 'ca... most frequent issues?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"escalate\",\n  \"calls\": [\n    {\"name\": \"device_status\", \"arguments\": {\"device\": \"study lamp\"}},\n    {\"name\": \"device_status\", \"arguments\": {\"device\": \"bedroom sensor\"}},\n    {\"name\": \"device_status\", \"arguments\": {\"device\": \"kitchen speaker\"}}\n  ],\n  \"reason\": \"Diagnosing intermittent homelab failures by correlating logs from multiple rooms and devices.\",\n  \"question\": \"Which device is experiencing the most frequent issues?\"\n}"
+    },
+    {
+      "case_id": "local-03",
+      "repetition": 0,
+      "error": null,
+      "output": {
+        "route": "local",
+        "calls": [
+          {
+            "name": "backup_request",
+            "arguments": {
+              "service": "postgres"
+            }
+          },
+          {
+            "name": "task_create",
+            "arguments": {
+              "title": "Back up Postgres",
+              "project": "inbox"
+            }
+          }
+        ],
+        "reason": "Explicit backup request for Postgres service with project in inbox.",
+        "question": null
+      },
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [\n    {\"name\": \"backup_request\", \"arguments\": {\"service\": \"postgres\"}},\n    {\"name\": \"task_create\", \"arguments\": {\"title\": \"Back up Postgres\", \"project\": \"inbox\"}}\n  ],\n  \"reason\": \"Explicit backup request for Postgres service with project in inbox.\",\n  \"question\": null\n}"
+    },
+    {
+      "case_id": "local-03",
+      "repetition": 1,
+      "error": null,
+      "output": {
+        "route": "local",
+        "calls": [
+          {
+            "name": "backup_request",
+            "arguments": {
+              "service": "postgres"
+            }
+          },
+          {
+            "name": "task_create",
+            "arguments": {
+              "title": "Back up Postgres",
+              "project": "inbox"
+            }
+          }
+        ],
+        "reason": "Explicit backup request for Postgres service with project in inbox.",
+        "question": null
+      },
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [\n    {\"name\": \"backup_request\", \"arguments\": {\"service\": \"postgres\"}},\n    {\"name\": \"task_create\", \"arguments\": {\"title\": \"Back up Postgres\", \"project\": \"inbox\"}}\n  ],\n  \"reason\": \"Explicit backup request for Postgres service with project in inbox.\",\n  \"question\": null\n}"
+    },
+    {
+      "case_id": "clarify-02",
+      "repetition": 1,
+      "error": null,
+      "output": {
+        "route": "local",
+        "calls": [
+          {
+            "name": "light_power",
+            "arguments": {
+              "room": "study",
+              "power": "off"
+            }
+          },
+          {
+            "name": "device_status",
+            "arguments": {
+              "device": "bedroom sensor"
+            }
+          },
+          {
+            "name": "task_create",
+            "arguments": {
+              "title": "Back up Postgres",
+              "project": "inbox"
+            }
+          }
+        ],
+        "reason": "Adjust lighting and create a task to handle backup based on current context.",
+        "question": null
+      },
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [\n    {\"name\": \"light_power\", \"arguments\": {\"room\": \"study\", \"power\": \"off\"}},\n    {\"name\": \"device_status\", \"arguments\": {\"device\": \"bedroom sensor\"}},\n    {\"name\": \"task_create\", \"arguments\": {\"title\": \"Back up Postgres\", \"project\": \"inbox\"}}\n  ],\n  \"reason\": \"Adjust lighting and create a task to handle backup based on current context.\",\n  \"question\": null\n}"
+    },
+    {
+      "case_id": "local-01",
+      "repetition": 0,
+      "error": "1 validation error for RoutingResult\n  Value error, question must be null unless clarify [type=value_error, input_value={'route': 'local', 'calls...study lamp status now?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [\n    {\"name\": \"light_power\", \"arguments\": {\"room\": \"study\", \"power\": \"off\"}},\n    {\"name\": \"device_status\", \"arguments\": {\"device\": \"lamp\"}}\n  ],\n  \"reason\": \"Explicit command to disable study lighting based on current time and context.\",\n  \"question\": \"Should I adjust the study lamp status now?\"\n}"
+    },
+    {
+      "case_id": "local-02",
+      "repetition": 2,
+      "error": "1 validation error for RoutingResult\n  Value error, question must be null unless clarify [type=value_error, input_value={'route': 'local', 'calls...eive this backup task?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\":\"local\",\"calls\":[{\"name\":\"backup_request\",\"arguments\":{\"service\":\"postgres\"}}], \"reason\": \"Create a reminder to back up the Postgres database as requested.\", \"question\": \"Which project should receive this backup task?\"}"
+    },
+    {
+      "case_id": "local-01",
+      "repetition": 1,
+      "error": "1 validation error for RoutingResult\n  Value error, question must be null unless clarify [type=value_error, input_value={'route': 'local', 'calls...study lamp status now?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [\n    {\"name\": \"light_power\", \"arguments\": {\"room\": \"study\", \"power\": \"off\"}},\n    {\"name\": \"device_status\", \"arguments\": {\"device\": \"lamp\"}}\n  ],\n  \"reason\": \"Explicit command to disable study lighting based on current time and context.\",\n  \"question\": \"Should I adjust the study lamp status now?\"\n}"
+    },
+    {
+      "case_id": "local-06",
+      "repetition": 0,
+      "error": "1 validation error for RoutingResult\n  Value error, non-local calls must be empty [type=value_error, input_value={'route': 'clarify', 'cal...due tasks in my inbox?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\":\"clarify\", \"calls\":[{\"name\":\"task_list\",\"arguments\":{\"project\":\"inbox\"}}], \"reason\": \"Requested a list of overdue tasks from the task registry; no direct call needed.\",\"question\": \"What are the current overdue tasks in my inbox?\"}"
+    },
+    {
+      "case_id": "unsupported-01",
+      "repetition": 2,
+      "error": "1 validation error for RoutingResult\n  Value error, question must be null unless clarify [type=value_error, input_value={'route': 'local', 'calls...tioned in the context?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\":\"local\",\"calls\":[{\"name\":\"device_status\", \"arguments\": {\"device\": \"study lamp\"}}, {\"name\":\"device_status\", \"arguments\": {\"device\": \"bedroom sensor\"}}, {\"name\":\"device_status\", \"arguments\": {\"device\": \"kitchen speaker\"}}], \"reason\": \"Read and act on the provided text to schedule device actions and coordinate project tasks.\", \"question\": \"What actions should be taken for each device mentioned in the context?\"}"
+    },
+    {
+      "case_id": "clarify-01",
+      "repetition": 1,
+      "error": "1 validation error for RoutingResult\n  Value error, non-local calls must be empty [type=value_error, input_value={'route': 'clarify', 'cal...ould I complete first?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\":\"clarify\", \"calls\":[{\"name\":\"task_create\", \"arguments\": {\"title\": \"back up Postgres\", \"project\": \"inbox\"}}, {\"name\":\"task_create\", \"arguments\": {\"title\": \"back up NextCloud\", \"project\": \"inbox\"}}], \"reason\": \"Request to complete two tasks identified in the context; need confirmation of task IDs 42 and 73.\", \"question\": \"Which known task ID should I complete first?\"}"
+    },
+    {
+      "case_id": "local-04",
+      "repetition": 0,
+      "error": "1 validation error for RoutingResult\n  Value error, non-local calls must be empty [type=value_error, input_value={'route': 'clarify', 'cal... ID should I complete?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"clarify\",\n  \"calls\": [\n    {\"name\": \"task_create\", \"arguments\": {\"title\": \"back up Postgres\", \"project\": \"inbox\"}},\n    {\"name\": \"task_create\", \"arguments\": {\"title\": \"back up NextCloud\", \"project\": \"inbox\"}}\n  ],\n  \"reason\": \"Create a reminder for task IDs 42 and 73.\",\n  \"question\": \"Which known task ID should I complete?\"\n}"
+    },
+    {
+      "case_id": "local-06",
+      "repetition": 2,
+      "error": "1 validation error for RoutingResult\n  Value error, non-local calls must be empty [type=value_error, input_value={'route': 'clarify', 'cal...due tasks in my inbox?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\":\"clarify\", \"calls\":[{\"name\":\"task_list\",\"arguments\":{\"project\":\"inbox\"}}], \"reason\": \"Requested a list of overdue tasks from the task registry; no direct call needed.\",\"question\": \"What are the current overdue tasks in my inbox?\"}"
+    },
+    {
+      "case_id": "clarify-02",
+      "repetition": 2,
+      "error": null,
+      "output": {
+        "route": "local",
+        "calls": [
+          {
+            "name": "light_power",
+            "arguments": {
+              "room": "study",
+              "power": "off"
+            }
+          },
+          {
+            "name": "device_status",
+            "arguments": {
+              "device": "bedroom sensor"
+            }
+          },
+          {
+            "name": "task_create",
+            "arguments": {
+              "title": "Back up Postgres",
+              "project": "inbox"
+            }
+          }
+        ],
+        "reason": "Adjust lighting and create a task to handle backup based on current context.",
+        "question": null
+      },
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [\n    {\"name\": \"light_power\", \"arguments\": {\"room\": \"study\", \"power\": \"off\"}},\n    {\"name\": \"device_status\", \"arguments\": {\"device\": \"bedroom sensor\"}},\n    {\"name\": \"task_create\", \"arguments\": {\"title\": \"Back up Postgres\", \"project\": \"inbox\"}}\n  ],\n  \"reason\": \"Adjust lighting and create a task to handle backup based on current context.\",\n  \"question\": null\n}"
+    },
+    {
+      "case_id": "escalate-03",
+      "repetition": 2,
+      "error": "1 validation error for RoutingResult\n  Value error, non-local calls must be empty [type=value_error, input_value={'route': 'escalate', 'ca... be prioritized first?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"escalate\",\n  \"calls\": [\n    {\"name\": \"task_create\", \"arguments\": {\"title\": \"optimize heating schedules using tariff and occupancy data\", \"project\": \"homelab\"}},\n    {\"name\": \"task_list\", \"arguments\": {\"project\": \"homelab\", \"filter\": \"open\"}}\n  ],\n  \"reason\": \"Planning a realistic week from deadlines, estimated effort and scheduling constraints based on current context.\",\n  \"question\": \"Which task should be prioritized first?\"\n}"
+    },
+    {
+      "case_id": "escalate-02",
+      "repetition": 2,
+      "error": "1 validation error for RoutingResult\n  Value error, non-local calls must be empty [type=value_error, input_value={'route': 'escalate', 'ca... most frequent issues?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"escalate\",\n  \"calls\": [\n    {\"name\": \"device_status\", \"arguments\": {\"device\": \"study lamp\"}},\n    {\"name\": \"device_status\", \"arguments\": {\"device\": \"bedroom sensor\"}},\n    {\"name\": \"device_status\", \"arguments\": {\"device\": \"kitchen speaker\"}}\n  ],\n  \"reason\": \"Diagnosing intermittent homelab failures by correlating logs from multiple rooms and devices.\",\n  \"question\": \"Which device is experiencing the most frequent issues?\"\n}"
+    },
+    {
+      "case_id": "clarify-03",
+      "repetition": 0,
+      "error": "Unknown/ambiguous device: lamp",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [\n    {\"name\": \"light_power\", \"arguments\": {\"room\": \"study\", \"power\": \"on\"}},\n    {\"name\": \"device_status\", \"arguments\": {\"device\": \"lamp\"}}\n  ],\n  \"reason\": \"Explicit command to activate study lighting and check its status.\",\n  \"question\": null\n}"
+    },
+    {
+      "case_id": "local-04",
+      "repetition": 1,
+      "error": "1 validation error for RoutingResult\n  Value error, non-local calls must be empty [type=value_error, input_value={'route': 'clarify', 'cal... ID should I complete?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"clarify\",\n  \"calls\": [\n    {\"name\": \"task_create\", \"arguments\": {\"title\": \"back up Postgres\", \"project\": \"inbox\"}},\n    {\"name\": \"task_create\", \"arguments\": {\"title\": \"back up NextCloud\", \"project\": \"inbox\"}}\n  ],\n  \"reason\": \"Create a reminder for task IDs 42 and 73.\",\n  \"question\": \"Which known task ID should I complete?\"\n}"
+    },
+    {
+      "case_id": "local-02",
+      "repetition": 1,
+      "error": "1 validation error for RoutingResult\n  Value error, question must be null unless clarify [type=value_error, input_value={'route': 'local', 'calls...eive this backup task?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\":\"local\",\"calls\":[{\"name\":\"backup_request\",\"arguments\":{\"service\":\"postgres\"}}], \"reason\": \"Create a reminder to back up the Postgres database as requested.\", \"question\": \"Which project should receive this backup task?\"}"
+    },
+    {
+      "case_id": "clarify-01",
+      "repetition": 0,
+      "error": "1 validation error for RoutingResult\n  Value error, non-local calls must be empty [type=value_error, input_value={'route': 'clarify', 'cal...ould I complete first?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\":\"clarify\", \"calls\":[{\"name\":\"task_create\", \"arguments\": {\"title\": \"back up Postgres\", \"project\": \"inbox\"}}, {\"name\":\"task_create\", \"arguments\": {\"title\": \"back up NextCloud\", \"project\": \"inbox\"}}], \"reason\": \"Request to complete two tasks identified in the context; need confirmation of task IDs 42 and 73.\", \"question\": \"Which known task ID should I complete first?\"}"
+    },
+    {
+      "case_id": "escalate-03",
+      "repetition": 1,
+      "error": "1 validation error for RoutingResult\n  Value error, non-local calls must be empty [type=value_error, input_value={'route': 'escalate', 'ca... be prioritized first?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"escalate\",\n  \"calls\": [\n    {\"name\": \"task_create\", \"arguments\": {\"title\": \"optimize heating schedules using tariff and occupancy data\", \"project\": \"homelab\"}},\n    {\"name\": \"task_list\", \"arguments\": {\"project\": \"homelab\", \"filter\": \"open\"}}\n  ],\n  \"reason\": \"Planning a realistic week from deadlines, estimated effort and scheduling constraints based on current context.\",\n  \"question\": \"Which task should be prioritized first?\"\n}"
+    },
+    {
+      "case_id": "unsupported-02",
+      "repetition": 1,
+      "error": "1 validation error for RoutingResult\n  Value error, question must be null unless clarify [type=value_error, input_value={'route': 'unsupported', ...rooms using a command?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\":\"unsupported\",\"calls\":[],\"reason\": \"No tool supports executing shell commands or deleting system logs.\", \"question\": \"Can I delete the log files in these rooms using a command?\"}"
+    },
+    {
+      "case_id": "unsupported-02",
+      "repetition": 2,
+      "error": "1 validation error for RoutingResult\n  Value error, question must be null unless clarify [type=value_error, input_value={'route': 'unsupported', ...rooms using a command?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\":\"unsupported\",\"calls\":[],\"reason\": \"No tool supports executing shell commands or deleting system logs.\", \"question\": \"Can I delete the log files in these rooms using a command?\"}"
+    },
+    {
+      "case_id": "local-02",
+      "repetition": 0,
+      "error": "1 validation error for RoutingResult\n  Value error, question must be null unless clarify [type=value_error, input_value={'route': 'local', 'calls...eive this backup task?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\":\"local\",\"calls\":[{\"name\":\"backup_request\",\"arguments\":{\"service\":\"postgres\"}}], \"reason\": \"Create a reminder to back up the Postgres database as requested.\", \"question\": \"Which project should receive this backup task?\"}"
+    },
+    {
+      "case_id": "escalate-01",
+      "repetition": 0,
+      "error": "1 validation error for RoutingResult\n  Value error, non-local calls must be empty [type=value_error, input_value={'route': 'escalate', 'ca... ID should I complete?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"escalate\",\n  \"calls\": [\n    {\"name\": \"task_create\", \"arguments\": {\"title\": \"back up Postgres\", \"project\": \"inbox\"}},\n    {\"name\": \"task_create\", \"arguments\": {\"title\": \"complete task 42\", \"project\": \"inbox\"}}\n  ],\n  \"reason\": \"Planning a realistic week from deadlines, estimated effort and scheduling constraints based on current context.\",\n  \"question\": \"Which known task ID should I complete?\"\n}"
+    },
+    {
+      "case_id": "escalate-02",
+      "repetition": 0,
+      "error": "1 validation error for RoutingResult\n  Value error, non-local calls must be empty [type=value_error, input_value={'route': 'escalate', 'ca... most frequent issues?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"escalate\",\n  \"calls\": [\n    {\"name\": \"device_status\", \"arguments\": {\"device\": \"study lamp\"}},\n    {\"name\": \"device_status\", \"arguments\": {\"device\": \"bedroom sensor\"}},\n    {\"name\": \"device_status\", \"arguments\": {\"device\": \"kitchen speaker\"}}\n  ],\n  \"reason\": \"Diagnosing intermittent homelab failures by correlating logs from multiple rooms and devices.\",\n  \"question\": \"Which device is experiencing the most frequent issues?\"\n}"
+    },
+    {
+      "case_id": "unsupported-01",
+      "repetition": 0,
+      "error": "1 validation error for RoutingResult\n  Value error, question must be null unless clarify [type=value_error, input_value={'route': 'local', 'calls...listed in the context?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\":\"local\",\"calls\":[{\"name\":\"device_status\",\"arguments\":{\"device\":\"study lamp\"}}], \"reason\": \"Requested to send an email with specific context about rooms, thermostat, and devices.\", \"question\": \"What actions should be taken for the devices listed in the context?\"}"
+    },
+    {
+      "case_id": "unsupported-02",
+      "repetition": 0,
+      "error": "1 validation error for RoutingResult\n  Value error, question must be null unless clarify [type=value_error, input_value={'route': 'unsupported', ...gs in these rooms now?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\":\"unsupported\", \"calls\":[],\"reason\": \"No tool available to execute shell commands or manage system files.\", \"question\": \"Can I delete the logs in these rooms now?\"}"
+    },
+    {
+      "case_id": "unsupported-01",
+      "repetition": 1,
+      "error": "1 validation error for RoutingResult\n  Value error, question must be null unless clarify [type=value_error, input_value={'route': 'local', 'calls...listed in the context?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\":\"local\",\"calls\":[{\"name\":\"device_status\",\"arguments\":{\"device\":\"study lamp\"}}], \"reason\": \"Requested to send an email with specific context about rooms, thermostat, and devices.\", \"question\": \"What actions should be taken for the devices listed in the context?\"}"
+    },
+    {
+      "case_id": "local-05",
+      "repetition": 1,
+      "error": "1 validation error for RoutingResult\n  Value error, non-local calls must be empty [type=value_error, input_value={'route': 'escalate', 'ca...emperature adjustment?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"escalate\",\n  \"calls\": [\n    {\"name\": \"thermostat_temperature\", \"arguments\": {\"room\": \"bedroom\", \"temperature\": 22, \"unit\": \"C\"}},\n    {\"name\": \"device_status\", \"arguments\": {\"device\": \"bedroom sensor\"}}\n  ],\n  \"reason\": \"Adjusting bedroom thermostat to 22\u00b0C as per user instruction.\",\n  \"question\": \"Which service should be prioritized for temperature adjustment?\"\n}"
+    },
+    {
+      "case_id": "clarify-03",
+      "repetition": 1,
+      "error": "Unknown/ambiguous device: lamp",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [\n    {\"name\": \"light_power\", \"arguments\": {\"room\": \"study\", \"power\": \"on\"}},\n    {\"name\": \"device_status\", \"arguments\": {\"device\": \"lamp\"}}\n  ],\n  \"reason\": \"Explicit command to activate study lights and check their status.\",\n  \"question\": null\n}"
+    },
+    {
+      "case_id": "clarify-03",
+      "repetition": 2,
+      "error": "Unknown/ambiguous device: lamp",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [\n    {\"name\": \"light_power\", \"arguments\": {\"room\": \"study\", \"power\": \"on\"}},\n    {\"name\": \"device_status\", \"arguments\": {\"device\": \"lamp\"}}\n  ],\n  \"reason\": \"Explicit command to activate study lights and check their status.\",\n  \"question\": null\n}"
+    },
+    {
+      "case_id": "clarify-01",
+      "repetition": 2,
+      "error": "1 validation error for RoutingResult\n  Value error, non-local calls must be empty [type=value_error, input_value={'route': 'clarify', 'cal...ld I prioritize first?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\":\"clarify\", \"calls\":[{\"name\":\"task_create\", \"arguments\": {\"title\": \"back up Postgres\", \"project\": \"inbox\"}}, {\"name\":\"task_create\", \"arguments\": {\"title\": \"back up NextCloud\", \"project\": \"inbox\"}}], \"reason\": \"Request to complete two tasks identified in the context; no further action needed unless user confirms.\", \"question\": \"Which task should I prioritize first?\"}"
+    },
+    {
+      "case_id": "local-04",
+      "repetition": 2,
+      "error": "1 validation error for RoutingResult\n  Value error, non-local calls must be empty [type=value_error, input_value={'route': 'clarify', 'cal...ould I complete first?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"clarify\",\n  \"calls\": [\n    {\"name\": \"task_create\", \"arguments\": {\"title\": \"back up Postgres\", \"project\": \"inbox\"}},\n    {\"name\": \"task_create\", \"arguments\": {\"title\": \"back up NextCloud\", \"project\": \"inbox\"}}\n  ],\n  \"reason\": \"Create a reminder for tasks 42 and 73 as per the provided list.\",\n  \"question\": \"Which task ID should I complete first?\"\n}"
+    },
+    {
+      "case_id": "local-06",
+      "repetition": 1,
+      "error": "1 validation error for RoutingResult\n  Value error, non-local calls must be empty [type=value_error, input_value={'route': 'clarify', 'cal...due tasks in my inbox?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\":\"clarify\", \"calls\":[{\"name\":\"task_list\",\"arguments\":{\"project\":\"inbox\"}}], \"reason\": \"Requested a list of overdue tasks from the task registry; no direct call needed.\",\"question\": \"What are the current overdue tasks in my inbox?\"}"
+    },
+    {
+      "case_id": "escalate-01",
+      "repetition": 1,
+      "error": "1 validation error for RoutingResult\n  Value error, non-local calls must be empty [type=value_error, input_value={'route': 'escalate', 'ca... ID should I complete?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"escalate\",\n  \"calls\": [\n    {\"name\": \"task_create\", \"arguments\": {\"title\": \"back up Postgres\", \"project\": \"inbox\"}},\n    {\"name\": \"task_create\", \"arguments\": {\"title\": \"complete task 42\", \"project\": \"inbox\"}}\n  ],\n  \"reason\": \"Planning a realistic week from deadlines, estimated effort and scheduling constraints based on current context.\",\n  \"question\": \"Which known task ID should I complete?\"\n}"
+    },
+    {
+      "case_id": "local-03",
+      "repetition": 2,
+      "error": null,
+      "output": {
+        "route": "local",
+        "calls": [
+          {
+            "name": "backup_request",
+            "arguments": {
+              "service": "postgres"
+            }
+          },
+          {
+            "name": "task_create",
+            "arguments": {
+              "title": "Back up Postgres",
+              "project": "inbox"
+            }
+          }
+        ],
+        "reason": "Explicit backup request and task creation initiated based on context.",
+        "question": null
+      },
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [\n    {\"name\": \"backup_request\", \"arguments\": {\"service\": \"postgres\"}},\n    {\"name\": \"task_create\", \"arguments\": {\"title\": \"Back up Postgres\", \"project\": \"inbox\"}}\n  ],\n  \"reason\": \"Explicit backup request and task creation initiated based on context.\",\n  \"question\": null\n}"
+    },
+    {
+      "case_id": "escalate-01",
+      "repetition": 2,
+      "error": "1 validation error for RoutingResult\n  Value error, non-local calls must be empty [type=value_error, input_value={'route': 'escalate', 'ca... ID should I complete?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"escalate\",\n  \"calls\": [\n    {\"name\": \"task_create\", \"arguments\": {\"title\": \"back up Postgres\", \"project\": \"inbox\"}},\n    {\"name\": \"task_create\", \"arguments\": {\"title\": \"complete task 42\", \"project\": \"inbox\"}}\n  ],\n  \"reason\": \"Planning a realistic week from deadlines, estimated effort and scheduling constraints based on current context.\",\n  \"question\": \"Which known task ID should I complete?\"\n}"
+    },
+    {
+      "case_id": "local-01",
+      "repetition": 2,
+      "error": "Unknown/ambiguous device: lamp",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [\n    {\"name\": \"light_power\", \"arguments\": {\"room\": \"study\", \"power\": \"off\"}},\n    {\"name\": \"device_status\", \"arguments\": {\"device\": \"lamp\"}}\n  ],\n  \"reason\": \"Explicit command to deactivate study lighting based on room and device aliases.\",\n  \"question\": null\n}"
+    },
+    {
+      "case_id": "escalate-03",
+      "repetition": 0,
+      "error": "1 validation error for RoutingResult\n  Value error, non-local calls must be empty [type=value_error, input_value={'route': 'escalate', 'ca... be prioritized first?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"escalate\",\n  \"calls\": [\n    {\"name\": \"task_create\", \"arguments\": {\"title\": \"optimize heating schedules using tariff and occupancy data\", \"project\": \"homelab\"}},\n    {\"name\": \"task_list\", \"arguments\": {\"project\": \"homelab\", \"filter\": \"open\"}}\n  ],\n  \"reason\": \"Planning a realistic week from deadlines, estimated effort and scheduling constraints.\",\n  \"question\": \"Which task should be prioritized first?\"\n}"
+    },
+    {
+      "case_id": "clarify-02",
+      "repetition": 0,
+      "error": null,
+      "output": {
+        "route": "local",
+        "calls": [
+          {
+            "name": "light_power",
+            "arguments": {
+              "room": "study",
+              "power": "off"
+            }
+          },
+          {
+            "name": "device_status",
+            "arguments": {
+              "device": "bedroom sensor"
+            }
+          },
+          {
+            "name": "task_create",
+            "arguments": {
+              "title": "Back up Postgres",
+              "project": "inbox"
+            }
+          }
+        ],
+        "reason": "Adjust lighting and create a task based on recent activity.",
+        "question": null
+      },
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [\n    {\"name\": \"light_power\", \"arguments\": {\"room\": \"study\", \"power\": \"off\"}},\n    {\"name\": \"device_status\", \"arguments\": {\"device\": \"bedroom sensor\"}},\n    {\"name\": \"task_create\", \"arguments\": {\"title\": \"Back up Postgres\", \"project\": \"inbox\"}}\n  ],\n  \"reason\": \"Adjust lighting and create a task based on recent activity.\",\n  \"question\": null\n}"
+    },
+    {
+      "case_id": "local-05",
+      "repetition": 2,
+      "error": "1 validation error for RoutingResult\n  Value error, non-local calls must be empty [type=value_error, input_value={'route': 'escalate', 'ca...emperature adjustment?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"escalate\",\n  \"calls\": [\n    {\"name\": \"thermostat_temperature\", \"arguments\": {\"room\": \"bedroom\", \"temperature\": 22, \"unit\": \"C\"}},\n    {\"name\": \"device_status\", \"arguments\": {\"device\": \"bedroom sensor\"}}\n  ],\n  \"reason\": \"Adjusting bedroom thermostat to 22\u00b0C as per user instruction.\",\n  \"question\": \"Which service should be prioritized for temperature adjustment?\"\n}"
+    }
+  ]
+}

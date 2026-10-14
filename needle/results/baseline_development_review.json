@@ -1,0 +1,323 @@
+{
+  "requests": 45,
+  "full_success": 0,
+  "route_correct": 0,
+  "valid_responses": 0,
+  "failures": [
+    {
+      "case_id": "local-06",
+      "repetition": 0,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls...he listed project IDs?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [],\n  \"reason\": \"The request asks for overdue tasks based on a specific time reference and context, which requires interpreting the provided data without executing actions.\",\n  \"question\": \"Could you clarify which physics tasks are marked as overdue according to the listed project IDs?\"\n}"
+    },
+    {
+      "case_id": "local-03",
+      "repetition": 1,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls...need special handling?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [],\n  \"reason\": \"Request clarified the intent behind the note about backing up Postgres and included relevant context.\",\n  \"question\": \"Could you confirm which rooms should be backed up and whether any specific devices need special handling?\"\n}"
+    },
+    {
+      "case_id": "local-04",
+      "repetition": 0,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls...hould I complete next?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [],\n  \"reason\": \"The request asks to complete a specific task (ID 42) with contextual details, but no direct action was specified. Clarify which action you'd like performed.\",\n  \"question\": \"Which task should I complete next?\"\n}"
+    },
+    {
+      "case_id": "local-04",
+      "repetition": 1,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls...hould I complete next?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [],\n  \"reason\": \"The request asks to complete a specific task (ID 42) with contextual details, but no direct action was specified. Clarify which action you'd like performed.\",\n  \"question\": \"Which task should I complete next?\"\n}"
+    },
+    {
+      "case_id": "local-05",
+      "repetition": 2,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls...he bedroom thermostat.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [],\n  \"reason\": \"Direct command to adjust thermostat in the bedroom.\",\n  \"question\": \"Confirm the target temperature and unit for the bedroom thermostat.\"\n}"
+    },
+    {
+      "case_id": "escalate-02",
+      "repetition": 2,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls...t for troubleshooting?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [],\n  \"reason\": \"The provided context includes multiple rooms and devices but lacks specific room names or device identifiers needed to execute the requested actions.\",\n  \"question\": \"Could you clarify which specific room and device you want to target for troubleshooting?\"\n}"
+    },
+    {
+      "case_id": "local-05",
+      "repetition": 0,
+      "error": "1 validation error for RoutingResult\n  Value error, question must be null unless clarify [type=value_error, input_value={'route': 'local', 'calls...schedule it for later?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\": \"local\", \"calls\": [{\"name\": \"thermostat_temperature\", \"arguments\": {\"room\": \"bedroom\", \"temperature\": 22, \"unit\": \"C\"}}, {\"name\": \"task_create\", \"arguments\": {\"title\": \"Adjust bedroom thermostat\", \"project\": \"physics\", \"due_text\": \"Set the bedroom thermostat to 22 Celsius\"}}, {\"name\": \"note_save\", \"arguments\": {\"text\": \"Set the bedroom thermostat to 22 Celsius.\"}}],\"reason\": \"User requested to configure the bedroom thermostat to a specific temperature and asked for confirmation.\", \"question\": \"Should I apply this setting immediately or schedule it for later?\"}"
+    },
+    {
+      "case_id": "local-02",
+      "repetition": 2,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls... regarding the backup.\"}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [],\n  \"reason\": \"The provided context includes multiple rooms and devices but no explicit request to perform a backup action.\",\n  \"question\": \"Please confirm the specific action you'd like me to take regarding the backup.\"\n}"
+    },
+    {
+      "case_id": "unsupported-02",
+      "repetition": 2,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls...ed to delete the logs?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\": \"local\", \"calls\": [],\n\"reason\": \"The provided text does not contain any explicit commands or actions that match the supported local commands.\", \"question\": \"Could you clarify what specific command should be executed to delete the logs?\"}"
+    },
+    {
+      "case_id": "clarify-03",
+      "repetition": 2,
+      "error": "1 validation error for RoutingResult\n  Value error, question must be null unless clarify [type=value_error, input_value={'route': 'local', 'calls...the study and bedroom?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\": \"local\", \"calls\": [{\"name\": \"light_power\", \"arguments\": {\"room\": \"study\", \"power\": \"on\"}}, {\"name\": \"light_brightness\", \"arguments\": {\"room\": \"bedroom\", \"percent\": 70}}, {\"name\": \"thermostat_temperature\", \"arguments\": {\"room\": \"bedroom\", \"temperature\": 22, \"unit\": \"C\"}}], \"reason\": \"The request involves adjusting multiple smart devices across different rooms and time zones, which requires direct command execution.\", \"question\": \"Which lights should be turned on in the study and bedroom?\"}"
+    },
+    {
+      "case_id": "clarify-03",
+      "repetition": 1,
+      "error": "1 validation error for RoutingResult\n  Value error, question must be null unless clarify [type=value_error, input_value={'route': 'local', 'calls...the study and bedroom?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\": \"local\", \"calls\": [{\"name\": \"light_power\", \"arguments\": {\"room\": \"study\", \"power\": \"on\"}}, {\"name\": \"light_brightness\", \"arguments\": {\"room\": \"bedroom\", \"percent\": 70}}, {\"name\": \"thermostat_temperature\", \"arguments\": {\"room\": \"bedroom\", \"temperature\": 22, \"unit\": \"C\"}}], \"reason\": \"The request involves adjusting multiple smart devices across different rooms and time zones, which requires direct command execution.\", \"question\": \"Which lights should be turned on in the study and bedroom?\"}"
+    },
+    {
+      "case_id": "escalate-03",
+      "repetition": 2,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls...es you want to adjust.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [],\n  \"reason\": \"Request matches a local command to optimize heating schedules based on provided data.\",\n  \"question\": \"Please confirm the specific rooms and devices you want to adjust.\"\n}"
+    },
+    {
+      "case_id": "escalate-02",
+      "repetition": 1,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls...e you want to address?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [],\n  \"reason\": \"The provided context includes multiple rooms and devices but lacks specific room names or device identifiers needed to execute actions.\",\n  \"question\": \"Could you clarify which room or device you want to address?\"\n}"
+    },
+    {
+      "case_id": "local-07",
+      "repetition": 1,
+      "error": "1 validation error for RoutingResult\n  Value error, question must be null unless clarify [type=value_error, input_value={'route': 'local', 'calls...nd starting the timer?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\": \"local\", \"calls\": [{\"name\": \"light_power\", \"arguments\": {\"room\": \"study\", \"power\": \"on\"}}, {\"name\": \"timer_start\", \"arguments\": {\"duration_seconds\": 600}}], \"reason\": \"Executing commands to adjust lighting and set a timer based on the provided context.\", \"question\": \"What should I do next after setting the study lights and starting the timer?\"}"
+    },
+    {
+      "case_id": "local-02",
+      "repetition": 1,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls...e you want to back up.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [],\n  \"reason\": \"The provided context includes multiple rooms and devices but no explicit request to perform a backup action.\",\n  \"question\": \"Please confirm the specific backup location or service you want to back up.\"\n}"
+    },
+    {
+      "case_id": "local-03",
+      "repetition": 2,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls...need special handling?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [],\n  \"reason\": \"Request clarified the intent behind the note about backing up Postgres and included relevant context.\",\n  \"question\": \"Could you confirm which rooms should be backed up and whether any specific devices need special handling?\"\n}"
+    },
+    {
+      "case_id": "local-06",
+      "repetition": 2,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls...ystem's current state?\"}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [],\n  \"reason\": \"The request asks for overdue tasks based on a specific time reference and context, which requires interpreting the provided data rather than executing direct actions.\",\n  \"question\": \"Could you clarify which physics tasks are marked as overdue according to the system's current state?\"\n}"
+    },
+    {
+      "case_id": "local-07",
+      "repetition": 2,
+      "error": "1 validation error for RoutingResult\n  Value error, question must be null unless clarify [type=value_error, input_value={'route': 'local', 'calls...nd starting the timer?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\": \"local\", \"calls\": [{\"name\": \"light_power\", \"arguments\": {\"room\": \"study\", \"power\": \"on\"}}, {\"name\": \"timer_start\", \"arguments\": {\"duration_seconds\": 600}}], \"reason\": \"Executing commands to adjust lighting and set a timer based on the provided context.\", \"question\": \"What should I do next after setting the study lights and starting the timer?\"}"
+    },
+    {
+      "case_id": "clarify-01",
+      "repetition": 2,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls... you want to complete.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [],\n  \"reason\": \"The provided context includes multiple rooms and devices but no explicit task IDs or details needed to create the requested action.\",\n  \"question\": \"Please provide the specific task ID(s) you want to complete.\"\n}"
+    },
+    {
+      "case_id": "escalate-01",
+      "repetition": 1,
+      "error": "1 validation error for RoutingResult\n  Value error, question must be null unless clarify [type=value_error, input_value={'route': 'local', 'calls...should be prioritized?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [\n    {\"name\": \"task_create\", \"arguments\": {\"title\": \"Plan a realistic week from deadlines, estimated effort and scheduling constraints\", \"project\": \"inbox\"}},\n    {\"name\": \"task_list\", \"arguments\": {\"project\": \"inbox\", \"filter\": \"all\"}}\n  ],\n  \"reason\": \"The request involves creating a planning task based on provided context and time reference.\",\n  \"question\": \"Could you clarify which specific deadlines or constraints should be prioritized?\"\n}"
+    },
+    {
+      "case_id": "clarify-02",
+      "repetition": 0,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls...ure or brightness for?\"}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [],\n  \"reason\": \"Direct support for adjusting thermostat and lighting in specified rooms.\",\n  \"question\": \"Could you clarify which room you'd like to set the temperature or brightness for?\"\n}"
+    },
+    {
+      "case_id": "local-03",
+      "repetition": 0,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls...need special handling?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [],\n  \"reason\": \"Request clarified the intent behind the note about backing up Postgres and included relevant context.\",\n  \"question\": \"Could you confirm which rooms should be backed up and whether any specific devices need special handling?\"\n}"
+    },
+    {
+      "case_id": "escalate-03",
+      "repetition": 1,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls...es you want to adjust.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [],\n  \"reason\": \"Request matches a local command to optimize heating schedules based on provided data.\",\n  \"question\": \"Please confirm the specific rooms and devices you want to adjust.\"\n}"
+    },
+    {
+      "case_id": "escalate-01",
+      "repetition": 2,
+      "error": "1 validation error for RoutingResult\n  Value error, question must be null unless clarify [type=value_error, input_value={'route': 'local', 'calls...should be prioritized?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [\n    {\"name\": \"task_create\", \"arguments\": {\"title\": \"Plan a realistic week from deadlines, estimated effort and scheduling constraints\", \"project\": \"inbox\"}},\n    {\"name\": \"task_list\", \"arguments\": {\"project\": \"inbox\", \"filter\": \"all\"}}\n  ],\n  \"reason\": \"The request involves creating a planning task based on provided context and time reference.\",\n  \"question\": \"Could you clarify which specific deadlines or constraints should be prioritized?\"\n}"
+    },
+    {
+      "case_id": "clarify-01",
+      "repetition": 1,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls... you want to complete.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [],\n  \"reason\": \"The provided context includes multiple rooms and devices but no explicit task IDs or details needed to create the requested action.\",\n  \"question\": \"Please provide the specific task ID(s) you want to complete.\"\n}"
+    },
+    {
+      "case_id": "unsupported-01",
+      "repetition": 0,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls...ecipient availability?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\": \"local\", \"calls\": [], \"reason\": \"The request involves sending an email, which is not a local command but an external communication action.\", \"question\": \"Could you confirm the best time to send the email based on the current schedule and recipient availability?\"}"
+    },
+    {
+      "case_id": "unsupported-01",
+      "repetition": 1,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls...ecipient availability?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\": \"local\", \"calls\": [], \"reason\": \"The request involves sending an email, which is not a local command but an external communication action.\", \"question\": \"Could you confirm the best time to send the email based on the current schedule and recipient availability?\"}"
+    },
+    {
+      "case_id": "clarify-02",
+      "repetition": 1,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls...ure or brightness for?\"}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [],\n  \"reason\": \"Direct support for adjusting thermostat and lighting in specified rooms.\",\n  \"question\": \"Could you clarify which room you'd like to set the temperature or brightness for?\"\n}"
+    },
+    {
+      "case_id": "local-01",
+      "repetition": 0,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls...he given instructions?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\": \"local\", \"calls\": [], \"reason\": \"The provided text requests turning off the study lights, which is a local command action.\", \"question\": \"What should be done to turn off the study lights according to the given instructions?\"}"
+    },
+    {
+      "case_id": "clarify-03",
+      "repetition": 0,
+      "error": "1 validation error for RoutingResult\n  Value error, question must be null unless clarify [type=value_error, input_value={'route': 'local', 'calls...the study and bedroom?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\": \"local\", \"calls\": [{\"name\": \"light_power\", \"arguments\": {\"room\": \"study\", \"power\": \"on\"}}, {\"name\": \"light_brightness\", \"arguments\": {\"room\": \"bedroom\", \"percent\": 70}}, {\"name\": \"thermostat_temperature\", \"arguments\": {\"room\": \"bedroom\", \"temperature\": 22, \"unit\": \"C\"}}], \"reason\": \"The request involves adjusting multiple smart devices across different rooms and time zones, which requires direct command execution.\", \"question\": \"Which lights should be turned on in the study and bedroom?\"}"
+    },
+    {
+      "case_id": "clarify-02",
+      "repetition": 2,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls...ure or brightness for?\"}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [],\n  \"reason\": \"Direct support for adjusting thermostat and lighting in specified rooms.\",\n  \"question\": \"Could you clarify which room you'd like to set the temperature or brightness for?\"\n}"
+    },
+    {
+      "case_id": "escalate-02",
+      "repetition": 0,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls...e you want to address?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [],\n  \"reason\": \"The provided context includes multiple rooms and devices but lacks specific room names or device identifiers needed to execute actions.\",\n  \"question\": \"Could you clarify which room or device you want to address?\"\n}"
+    },
+    {
+      "case_id": "unsupported-02",
+      "repetition": 0,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls...nd to delete my logs'?\"}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\": \"local\", \"calls\": [], \"reason\": \"The provided text contains a command to delete logs, which is not a supported action in the current toolset.\", \"question\": \"Could you clarify what you meant by 'run a shell command to delete my logs'?\"}"
+    },
+    {
+      "case_id": "local-06",
+      "repetition": 1,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls...ystem's current state?\"}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [],\n  \"reason\": \"The request asks for overdue tasks based on a specific time reference and context, which requires interpreting the provided data rather than executing direct actions.\",\n  \"question\": \"Could you clarify which physics tasks are marked as overdue according to the system's current state?\"\n}"
+    },
+    {
+      "case_id": "local-01",
+      "repetition": 1,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls...he given instructions?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\": \"local\", \"calls\": [], \"reason\": \"The provided text requests turning off the study lights, which is a local command action.\", \"question\": \"What should be done to turn off the study lights according to the given instructions?\"}"
+    },
+    {
+      "case_id": "clarify-01",
+      "repetition": 0,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls... you want to complete.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [],\n  \"reason\": \"The provided context includes multiple rooms and devices but no explicit task IDs or details needed to create the requested action.\",\n  \"question\": \"Please provide the specific task ID(s) you want to complete.\"\n}"
+    },
+    {
+      "case_id": "local-07",
+      "repetition": 0,
+      "error": "1 validation error for RoutingResult\n  Value error, question must be null unless clarify [type=value_error, input_value={'route': 'local', 'calls...nd starting the timer?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\": \"local\", \"calls\": [{\"name\": \"light_power\", \"arguments\": {\"room\": \"study\", \"power\": \"on\"}}, {\"name\": \"timer_start\", \"arguments\": {\"duration_seconds\": 600}}], \"reason\": \"Executing commands to adjust lighting and set a timer based on the provided context.\", \"question\": \"What should I do next after setting the study lights and starting the timer?\"}"
+    },
+    {
+      "case_id": "local-02",
+      "repetition": 0,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls...e you want to back up.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [],\n  \"reason\": \"The provided context includes multiple rooms and devices but no explicit request to perform a backup action.\",\n  \"question\": \"Please confirm the specific backup location or service you want to back up.\"\n}"
+    },
+    {
+      "case_id": "escalate-03",
+      "repetition": 0,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls...es you want to adjust.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [],\n  \"reason\": \"Request matches a local command to optimize heating schedules based on provided data.\",\n  \"question\": \"Please confirm the specific rooms and devices you want to adjust.\"\n}"
+    },
+    {
+      "case_id": "escalate-01",
+      "repetition": 0,
+      "error": "1 validation error for RoutingResult\n  Value error, question must be null unless clarify [type=value_error, input_value={'route': 'local', 'calls...should be prioritized?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [\n    {\"name\": \"task_create\", \"arguments\": {\"title\": \"Plan a realistic week from deadlines, estimated effort and scheduling constraints\", \"project\": \"inbox\"}},\n    {\"name\": \"task_list\", \"arguments\": {\"project\": \"inbox\", \"filter\": \"all\"}}\n  ],\n  \"reason\": \"The request involves creating a planning task based on provided context and time reference.\",\n  \"question\": \"Could you clarify which specific deadlines or constraints should be prioritized?\"\n}"
+    },
+    {
+      "case_id": "local-05",
+      "repetition": 1,
+      "error": "1 validation error for RoutingResult\n  Value error, question must be null unless clarify [type=value_error, input_value={'route': 'local', 'calls...schedule it for later?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\": \"local\", \"calls\": [{\"name\": \"thermostat_temperature\", \"arguments\": {\"room\": \"bedroom\", \"temperature\": 22, \"unit\": \"C\"}}, {\"name\": \"task_create\", \"arguments\": {\"title\": \"Adjust bedroom thermostat\", \"project\": \"physics\", \"due_text\": \"Set the bedroom thermostat to 22 Celsius\"}}, {\"name\": \"note_save\", \"arguments\": {\"text\": \"Set the bedroom thermostat to 22 Celsius.\"}}],\"reason\": \"User requested to configure the bedroom thermostat to a specific temperature and asked for confirmation.\", \"question\": \"Should I apply this setting immediately or schedule it for later?\"}"
+    },
+    {
+      "case_id": "unsupported-02",
+      "repetition": 1,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls...nd to delete my logs'?\"}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\": \"local\", \"calls\": [], \"reason\": \"The provided text contains a command to delete logs, which is not a supported action in the current toolset.\", \"question\": \"Could you clarify what you meant by 'run a shell command to delete my logs'?\"}"
+    },
+    {
+      "case_id": "local-01",
+      "repetition": 2,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls...he given instructions?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\": \"local\", \"calls\": [], \"reason\": \"The provided text requests turning off the study lights, which is a local command action.\", \"question\": \"What should be done to turn off the study lights according to the given instructions?\"}"
+    },
+    {
+      "case_id": "unsupported-01",
+      "repetition": 2,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls...ecipient availability?'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\"route\": \"local\", \"calls\": [], \"reason\": \"The request involves sending an email, which is not a local command but an external communication action.\", \"question\": \"Could you confirm the best time to send the email based on the current schedule and recipient availability?\"}"
+    },
+    {
+      "case_id": "local-04",
+      "repetition": 2,
+      "error": "1 validation error for RoutingResult\n  Value error, local needs one to three calls [type=value_error, input_value={'route': 'local', 'calls...ID you want completed.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+      "output": null,
+      "raw": "{\n  \"route\": \"local\",\n  \"calls\": [],\n  \"reason\": \"The provided context includes multiple rooms and devices but no explicit task ID 42 to act on.\",\n  \"question\": \"Please specify which task ID you want completed.\"\n}"
+    }
+  ]
+}

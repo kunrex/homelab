@@ -1,0 +1,6 @@
+.venv/
+vendor/
+models/*.gguf
+__pycache__/
+.pytest_cache/
+.pi/

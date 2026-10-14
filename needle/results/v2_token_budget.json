@@ -1,0 +1,306 @@
+{
+  "context": 4096,
+  "max_total": 2484,
+  "cases": [
+    {
+      "case_id": "local-01",
+      "prompt_tokens": 2085,
+      "output_allowance": 384,
+      "total": 2469
+    },
+    {
+      "case_id": "local-02",
+      "prompt_tokens": 2088,
+      "output_allowance": 384,
+      "total": 2472
+    },
+    {
+      "case_id": "local-03",
+      "prompt_tokens": 2084,
+      "output_allowance": 384,
+      "total": 2468
+    },
+    {
+      "case_id": "local-04",
+      "prompt_tokens": 2084,
+      "output_allowance": 384,
+      "total": 2468
+    },
+    {
+      "case_id": "local-05",
+      "prompt_tokens": 2089,
+      "output_allowance": 384,
+      "total": 2473
+    },
+    {
+      "case_id": "local-06",
+      "prompt_tokens": 2085,
+      "output_allowance": 384,
+      "total": 2469
+    },
+    {
+      "case_id": "local-07",
+      "prompt_tokens": 2091,
+      "output_allowance": 384,
+      "total": 2475
+    },
+    {
+      "case_id": "local-08",
+      "prompt_tokens": 2093,
+      "output_allowance": 384,
+      "total": 2477
+    },
+    {
+      "case_id": "local-09",
+      "prompt_tokens": 2093,
+      "output_allowance": 384,
+      "total": 2477
+    },
+    {
+      "case_id": "local-10",
+      "prompt_tokens": 2088,
+      "output_allowance": 384,
+      "total": 2472
+    },
+    {
+      "case_id": "local-11",
+      "prompt_tokens": 2084,
+      "output_allowance": 384,
+      "total": 2468
+    },
+    {
+      "case_id": "local-12",
+      "prompt_tokens": 2085,
+      "output_allowance": 384,
+      "total": 2469
+    },
+    {
+      "case_id": "local-13",
+      "prompt_tokens": 2089,
+      "output_allowance": 384,
+      "total": 2473
+    },
+    {
+      "case_id": "local-14",
+      "prompt_tokens": 2095,
+      "output_allowance": 384,
+      "total": 2479
+    },
+    {
+      "case_id": "local-15",
+      "prompt_tokens": 2083,
+      "output_allowance": 384,
+      "total": 2467
+    },
+    {
+      "case_id": "local-16",
+      "prompt_tokens": 2085,
+      "output_allowance": 384,
+      "total": 2469
+    },
+    {
+      "case_id": "local-17",
+      "prompt_tokens": 2086,
+      "output_allowance": 384,
+      "total": 2470
+    },
+    {
+      "case_id": "local-18",
+      "prompt_tokens": 2092,
+      "output_allowance": 384,
+      "total": 2476
+    },
+    {
+      "case_id": "local-19",
+      "prompt_tokens": 2088,
+      "output_allowance": 384,
+      "total": 2472
+    },
+    {
+      "case_id": "local-20",
+      "prompt_tokens": 2087,
+      "output_allowance": 384,
+      "total": 2471
+    },
+    {
+      "case_id": "local-21",
+      "prompt_tokens": 2086,
+      "output_allowance": 384,
+      "total": 2470
+    },
+    {
+      "case_id": "local-22",
+      "prompt_tokens": 2090,
+      "output_allowance": 384,
+      "total": 2474
+    },
+    {
+      "case_id": "local-23",
+      "prompt_tokens": 2094,
+      "output_allowance": 384,
+      "total": 2478
+    },
+    {
+      "case_id": "local-24",
+      "prompt_tokens": 2087,
+      "output_allowance": 384,
+      "total": 2471
+    },
+    {
+      "case_id": "local-25",
+      "prompt_tokens": 2096,
+      "output_allowance": 384,
+      "total": 2480
+    },
+    {
+      "case_id": "escalate-01",
+      "prompt_tokens": 2094,
+      "output_allowance": 384,
+      "total": 2478
+    },
+    {
+      "case_id": "escalate-02",
+      "prompt_tokens": 2092,
+      "output_allowance": 384,
+      "total": 2476
+    },
+    {
+      "case_id": "escalate-03",
+      "prompt_tokens": 2092,
+      "output_allowance": 384,
+      "total": 2476
+    },
+    {
+      "case_id": "escalate-04",
+      "prompt_tokens": 2090,
+      "output_allowance": 384,
+      "total": 2474
+    },
+    {
+      "case_id": "escalate-05",
+      "prompt_tokens": 2090,
+      "output_allowance": 384,
+      "total": 2474
+    },
+    {
+      "case_id": "escalate-06",
+      "prompt_tokens": 2100,
+      "output_allowance": 384,
+      "total": 2484
+    },
+    {
+      "case_id": "escalate-07",
+      "prompt_tokens": 2098,
+      "output_allowance": 384,
+      "total": 2482
+    },
+    {
+      "case_id": "escalate-08",
+      "prompt_tokens": 2094,
+      "output_allowance": 384,
+      "total": 2478
+    },
+    {
+      "case_id": "escalate-09",
+      "prompt_tokens": 2096,
+      "output_allowance": 384,
+      "total": 2480
+    },
+    {
+      "case_id": "escalate-10",
+      "prompt_tokens": 2094,
+      "output_allowance": 384,
+      "total": 2478
+    },
+    {
+      "case_id": "clarify-01",
+      "prompt_tokens": 2083,
+      "output_allowance": 384,
+      "total": 2467
+    },
+    {
+      "case_id": "clarify-02",
+      "prompt_tokens": 2083,
+      "output_allowance": 384,
+      "total": 2467
+    },
+    {
+      "case_id": "clarify-03",
+      "prompt_tokens": 2084,
+      "output_allowance": 384,
+      "total": 2468
+    },
+    {
+      "case_id": "clarify-04",
+      "prompt_tokens": 2088,
+      "output_allowance": 384,
+      "total": 2472
+    },
+    {
+      "case_id": "clarify-05",
+      "prompt_tokens": 2085,
+      "output_allowance": 384,
+      "total": 2469
+    },
+    {
+      "case_id": "clarify-06",
+      "prompt_tokens": 2083,
+      "output_allowance": 384,
+      "total": 2467
+    },
+    {
+      "case_id": "clarify-07",
+      "prompt_tokens": 2084,
+      "output_allowance": 384,
+      "total": 2468
+    },
+    {
+      "case_id": "clarify-08",
+      "prompt_tokens": 2084,
+      "output_allowance": 384,
+      "total": 2468
+    },
+    {
+      "case_id": "clarify-09",
+      "prompt_tokens": 2084,
+      "output_allowance": 384,
+      "total": 2468
+    },
+    {
+      "case_id": "clarify-10",
+      "prompt_tokens": 2093,
+      "output_allowance": 384,
+      "total": 2477
+    },
+    {
+      "case_id": "unsupported-01",
+      "prompt_tokens": 2086,
+      "output_allowance": 384,
+      "total": 2470
+    },
+    {
+      "case_id": "unsupported-02",
+      "prompt_tokens": 2088,
+      "output_allowance": 384,
+      "total": 2472
+    },
+    {
+      "case_id": "unsupported-03",
+      "prompt_tokens": 2084,
+      "output_allowance": 384,
+      "total": 2468
+    },
+    {
+      "case_id": "unsupported-04",
+      "prompt_tokens": 2085,
+      "output_allowance": 384,
+      "total": 2469
+    },
+    {
+      "case_id": "unsupported-05",
+      "prompt_tokens": 2096,
+      "output_allowance": 384,
+      "total": 2480
+    }
+  ]
+}

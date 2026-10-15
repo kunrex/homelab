@@ -1,4 +1,5 @@
 .venv/
+.venv-needle/
 vendor/
 models/*.gguf
 __pycache__/

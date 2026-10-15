@@ -28,6 +28,20 @@ sha256sum models/LFM2.5-1.2B-Instruct-Q4_K_M.gguf
 Expected checksum: `b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5`.
 `prepare_data.py` is the original dataset authoring script; **do not rerun it to modify frozen labels during evaluation**. `data/freeze.json` hashes registry, context, cases and evaluation rules. Case variants and defaults were chosen before inference.
 
+## Needle 3 dry-run benchmark
+
+This is a separate development-only tool extractor, not the LFM router or a four-route classifier. It executes no tools. See [the benchmark contract](results/needle_protocol.md) and [measured results](results/needle_report.md).
+
+```bash
+python3 -m venv .venv-needle
+.venv-needle/bin/pip install -r requirements-needle.lock
+.venv-needle/bin/pytest -q
+NEEDLE_TELEMETRY=0 DO_NOT_TRACK=1 .venv-needle/bin/python benchmark_needle.py \
+  --output results/needle_development_rerun.jsonl
+```
+
+Use a fresh `needle_*.jsonl` filename for each run. The harness refuses existing outputs and records runtime/model hashes; dependency pins alone do not pin downloaded engine/weights. Keep the original `.venv`, frozen fixtures and LFM results unchanged.
+
 ## Start / stop
 
 ```bash

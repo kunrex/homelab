@@ -1,0 +1,79 @@
+{
+  "purpose": "Post-development catalog diagnostic, not settings selection or a benchmark trial; removes retrieval and competition together",
+  "text": "Turn off the study lights.",
+  "catalog": [
+    {
+      "name": "light_power",
+      "description": "Set lights in a named room.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "room": {
+            "type": "string"
+          },
+          "power": {
+            "type": "string",
+            "enum": [
+              "on",
+              "off"
+            ]
+          }
+        },
+        "required": [
+          "room",
+          "power"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "system": "date: 2026-10-14 Wed 16:00; locale: en-GB; location: home; rooms: [\"study\", \"bedroom\", \"kitchen\"]; thermostat_rooms: [\"bedroom\", \"study\"]; devices: [\"study lamp\", \"bedroom sensor\", \"kitchen speaker\"]; projects: [\"inbox\", \"physics\", \"homelab\"]; scenes: [\"movie night\", \"reading\"]; services: [\"postgres\", \"nextcloud\", \"plex\"]; backup_services: [\"postgres\", \"nextcloud\"]; buckets: [\"documents\", \"photos\"]; objects: {\"documents\": [\"syllabus.pdf\", \"notes.txt\"], \"photos\": [\"holiday.jpg\"]}; task_ids: [42, 73]; device_aliases: {\"lamp\": [\"study lamp\", \"kitchen speaker\"]}",
+  "package": "3.2.2",
+  "artifacts_same_as": "needle_development.manifest.json",
+  "constructor_seconds": 2.9301453018561006,
+  "sdk_seconds": 0.5224819183349609,
+  "raw_response": {
+    "type": "call",
+    "success": true,
+    "error": null,
+    "error_code": null,
+    "reason": null,
+    "function_calls": [
+      {
+        "name": "light_power",
+        "arguments": {
+          "room": "study",
+          "power": "off"
+        }
+      }
+    ],
+    "suppressed_calls": [],
+    "reasoning": "room 'study' from query; power 'off' from query.",
+    "confidence": 0.6782,
+    "prefill_tps": 150.4,
+    "decode_tps": 93.2,
+    "peak_ram_mb": 121.3,
+    "validation": {
+      "ungrounded": [],
+      "negation": false
+    }
+  },
+  "outcome": {
+    "state": "accepted",
+    "result": {
+      "route": "local",
+      "calls": [
+        {
+          "name": "light_power",
+          "arguments": {
+            "room": "study",
+            "power": "off"
+          }
+        }
+      ],
+      "reason": "Needle dry-run validation adapter",
+      "question": null
+    }
+  },
+  "dry_run": true
+}

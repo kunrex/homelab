@@ -151,12 +151,8 @@ RUN curl -fsSL https://get.pnpm.io | SHELL=/bin/bash sh - \
     && pnpm config set global-bin-dir "$PNPM_HOME/bin" \
     && pnpm --version
 
-# Install Pi and setup pi; prune unused packages in the same layer.
+# Install Pi
 RUN pnpm add -g --ignore-scripts @earendil-works/pi-coding-agent \
-    && git clone https://github.com/kunrex/pikit.git ~/.pi \
-    && cd ~/.pi \
-    && pnpm install --ignore-scripts \
-    && pnpm approve-builds --all \
     && pnpm store prune
 
 # Add PATH to path

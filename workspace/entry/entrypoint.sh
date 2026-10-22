@@ -31,4 +31,16 @@ if [ -f "/home/$WORKSPACE_USER/.config/.gitconfig" ]; then
     chown -h "$WORKSPACE_USER:$WORKSPACE_USER" "/home/$WORKSPACE_USER/.gitconfig"
 fi
 
+# Clone the latest Pikit configuration on first startup, preserving later edits.
+sudo -H -u "$WORKSPACE_USER" env PATH="$PATH" PNPM_HOME="$PNPM_HOME" bash -c '
+    set -e
+    if [ ! -d "$HOME/.pi" ]; then
+        git clone https://github.com/kunrex/pikit.git "$HOME/.pi"
+    fi
+    cd "$HOME/.pi"
+    pnpm install --ignore-scripts
+    pnpm approve-builds --all
+    pnpm store prune
+'
+
 exec "$@"

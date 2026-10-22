@@ -14,6 +14,24 @@ spec:
       labels:
         app: redis
     spec:
+      initContainers: # container to setup ACl file from a seed if not already exists
+      - name: init-redis-acl
+        image: redis:7
+        command:
+        - sh
+        - -ec
+        - |
+          if [ ! -e /data/users.acl ]; then
+            cp /seed/users.acl /data/users.acl # create ACL file from the seed users.acl
+            chown redis:redis /data/users.acl
+            chmod 600 /data/users.acl
+          fi
+        volumeMounts:
+        - name: data
+          mountPath: /data
+        - name: redis-acl
+          mountPath: /seed
+          readOnly: true
       containers:
       - name: redis
         image: redis:7
@@ -26,9 +44,6 @@ spec:
         - name: redis-config
           mountPath: /etc/redis/redis.conf
           subPath: redis.conf
-        - name: redis-acl
-          mountPath: /etc/redis/users.acl
-          subPath: users.acl
       volumes:
       - name: data
         persistentVolumeClaim:

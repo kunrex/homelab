@@ -1,0 +1,158 @@
+{
+  "purpose": "Post-benchmark diagnostic, not settings selection or measured development sample",
+  "name": "single_tool_control",
+  "command": [
+    "/mnt/persistent/workspace/homelab/needle/vendor/bitnet/build/bin/llama-server",
+    "-m",
+    "/mnt/persistent/workspace/homelab/needle/models/BitNet-b1.58-2B-4T-I2_S.gguf",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "8084",
+    "-ngl",
+    "0",
+    "-c",
+    "4096",
+    "-t",
+    "2",
+    "-tb",
+    "4",
+    "-np",
+    "1",
+    "--slots",
+    "--no-warmup",
+    "--offline",
+    "--no-webui",
+    "--chat-template-file",
+    "/mnt/persistent/workspace/homelab/needle/prompts/bitnet_chat_template.jinja",
+    "--override-kv",
+    "tokenizer.ggml.pre=str:llama-bpe",
+    "--override-kv",
+    "tokenizer.ggml.eos_token_id=int:128009"
+  ],
+  "runtime_and_model_identities": "bitnet_development.manifest.json",
+  "request": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "Extract only the tool calls explicitly requested by the user, using the supplied tool definitions and known entities. Return only a JSON object with a calls array, with no explanations or other fields. Do not add actions or invent argument values. Omit optional fields unless requested. If no tool can fulfill the request, or required details are missing or ambiguous, return {\"calls\":[]}. A reminder to do something creates a reminder task; it does not perform that action. Calls are dry-run data and are never executed.\n\nFACTS: date: 2026-10-14 Wed 16:00; locale: en-GB; location: home; rooms: [\"study\", \"bedroom\", \"kitchen\"]; thermostat_rooms: [\"bedroom\", \"study\"]; devices: [\"study lamp\", \"bedroom sensor\", \"kitchen speaker\"]; projects: [\"inbox\", \"physics\", \"homelab\"]; scenes: [\"movie night\", \"reading\"]; services: [\"postgres\", \"nextcloud\", \"plex\"]; backup_services: [\"postgres\", \"nextcloud\"]; buckets: [\"documents\", \"photos\"]; objects: {\"documents\": [\"syllabus.pdf\", \"notes.txt\"], \"photos\": [\"holiday.jpg\"]}; task_ids: [42, 73]; device_aliases: {\"lamp\": [\"study lamp\", \"kitchen speaker\"]}\nTOOL REGISTRY (JSON):\n[{\"name\":\"light_power\",\"description\":\"Set lights in a named room.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"room\":{\"type\":\"string\"},\"power\":{\"type\":\"string\",\"enum\":[\"on\",\"off\"]}},\"required\":[\"room\",\"power\"],\"additionalProperties\":false}}]"
+      },
+      {
+        "role": "user",
+        "content": "Turn off the study lights."
+      }
+    ],
+    "temperature": 0,
+    "seed": 1234,
+    "max_tokens": 512,
+    "stream": false,
+    "cache_prompt": true,
+    "response_format": {
+      "type": "json_schema",
+      "json_schema": {
+        "name": "extraction",
+        "strict": true,
+        "schema": {
+          "type": "object",
+          "properties": {
+            "calls": {
+              "type": "array",
+              "maxItems": 3,
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "const": "light_power"
+                      },
+                      "arguments": {
+                        "type": "object",
+                        "properties": {
+                          "room": {
+                            "type": "string"
+                          },
+                          "power": {
+                            "type": "string",
+                            "enum": [
+                              "on",
+                              "off"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "room",
+                          "power"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "arguments"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          },
+          "required": [
+            "calls"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "response": {
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "{\"calls\":[]}"
+        }
+      }
+    ],
+    "created": 1792085520,
+    "model": "/mnt/persistent/workspace/homelab/needle/models/BitNet-b1.58-2B-4T-I2_S.gguf",
+    "system_fingerprint": "b0-unknown",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 6,
+      "prompt_tokens": 347,
+      "total_tokens": 353,
+      "prompt_tokens_details": {
+        "cached_tokens": 3
+      }
+    },
+    "id": "chatcmpl-iHsgyXWRhjH6bUuu3bdrLDI4yMsZ1r6c",
+    "timings": {
+      "cache_n": 3,
+      "prompt_n": 344,
+      "prompt_ms": 9281.628,
+      "prompt_per_token_ms": 26.981476744186047,
+      "prompt_per_second": 37.06246361090964,
+      "predicted_n": 6,
+      "predicted_ms": 576.503,
+      "predicted_per_token_ms": 96.08383333333335,
+      "predicted_per_second": 10.407578104537183
+    }
+  },
+  "http_status": 200,
+  "latency_seconds": 9.871799102984369,
+  "validation": {
+    "state": "abstained",
+    "result": null
+  },
+  "validation_error": null,
+  "observations": {
+    "server_rss_bytes": 1623179264,
+    "server_high_water_rss_kib": 1585136,
+    "server_cpu_seconds": 49.77,
+    "available_ram_bytes": 2896011264
+  },
+  "dry_run": true
+}

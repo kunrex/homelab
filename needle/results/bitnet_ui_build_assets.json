@@ -1,0 +1,7 @@
+{
+  "archive_path": "vendor/bitnet/build/3rdparty/llama.cpp/tools/ui/dist.tar.gz",
+  "sha256": "81d35456d45e17b5650fd8cc64d10f920e033e31cbbbc959eceeb0e47b6a3d4b",
+  "origin": "CMake fallback https://huggingface.co/buckets/ggml-org/llama-ui/resolve/latest/dist.tar.gz after b0 failed",
+  "workaround": "Copied source tools/ui/static/loading.html into generated build dist; UI disabled at runtime",
+  "note": "Non-inference UI build assets; clean UI-disabled builds can omit them but will have different native binary hashes."
+}

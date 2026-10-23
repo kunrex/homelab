@@ -1,0 +1,18 @@
+warning: no usable GPU found, --gpu-layers option will be ignored
+warning: one possible reason is that llama.cpp was compiled without GPU support
+warning: consult docs/build.md for compilation instructions
+0.00.003.793 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.003.991 I srv          init: The UI is disabled
+0.00.003.994 I srv          init: Use --ui/--no-ui (or deprecated --webui/--no-webui) to enable/disable
+0.00.005.538 I srv    load_model: loading model '/mnt/persistent/workspace/homelab/needle/models/BitNet-b1.58-2B-4T-I2_S.gguf'
+0.00.849.892 W load: missing pre-tokenizer type, using: 'default'
+0.00.849.899 W load:                                             
+0.00.849.900 W load: ************************************        
+0.00.849.900 W load: GENERATION QUALITY WILL BE DEGRADED!        
+0.00.849.901 W load: CONSIDER REGENERATING THE MODEL             
+0.00.849.901 W load: ************************************        
+0.00.849.901 W load:                                             
+0.02.115.415 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 4096, kv_unified = 'false'
+0.02.124.057 I srv  llama_server: model loaded
+0.02.124.070 I srv  llama_server: listening on http://127.0.0.1:8084
+0.02.331.769 I srv    operator(): operator(): cleaning up before exit...

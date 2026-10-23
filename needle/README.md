@@ -42,6 +42,21 @@ NEEDLE_TELEMETRY=0 DO_NOT_TRACK=1 .venv-needle/bin/python benchmark_needle.py \
 
 Use a fresh `needle_*.jsonl` filename for each run. The harness refuses existing outputs and records runtime/model hashes; dependency pins alone do not pin downloaded engine/weights. Keep the original `.venv`, frozen fixtures and LFM results unchanged.
 
+## BitNet dry-run benchmark
+
+Microsoft BitNet b1.58 2B4T is tested separately on the same development-only extraction task as Needle, not the original four-route LFM test. No tools execute. See [setup and compatibility corrections](results/bitnet_setup.md), [the contract](results/bitnet_protocol.md) and [results](results/bitnet_report.md).
+
+After provisioning the pinned runtime/model/tokenizer:
+
+```bash
+python3 -m venv .venv-bitnet
+.venv-bitnet/bin/pip install -r requirements-bitnet.lock
+.venv-bitnet/bin/pytest -q
+.venv-bitnet/bin/python benchmark_bitnet.py --output results/bitnet_development_rerun.jsonl
+```
+
+The harness starts/stops its own localhost CPU server on port 8084, checks the official template/tokenization and refuses existing output files. This measured configuration returned empty calls on every trial; see the report before considering it for routing.
+
 ## Start / stop
 
 ```bash

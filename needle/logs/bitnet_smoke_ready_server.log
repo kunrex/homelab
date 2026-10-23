@@ -1,0 +1,20 @@
+warning: no usable GPU found, --gpu-layers option will be ignored
+warning: one possible reason is that llama.cpp was compiled without GPU support
+warning: consult docs/build.md for compilation instructions
+0.00.007.258 W DEPRECATED: argument '--override-kv' specified multiple times, use comma-separated values instead (only last value will be used)
+0.00.012.599 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.013.967 I srv          init: The UI is disabled
+0.00.013.971 I srv          init: Use --ui/--no-ui (or deprecated --webui/--no-webui) to enable/disable
+0.00.016.243 I srv    load_model: loading model '/mnt/persistent/workspace/homelab/needle/models/BitNet-b1.58-2B-4T-I2_S.gguf'
+0.01.748.598 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 4096, kv_unified = 'false'
+0.01.754.521 I srv  llama_server: model loaded
+0.01.754.535 I srv  llama_server: listening on http://127.0.0.1:8084
+0.08.241.948 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = -1
+0.08.242.587 I slot launch_slot_: id  0 | task 1 | processing task, is_child = 0
+0.42.209.194 I slot print_timing: id  0 | task 1 | prompt processing, n_tokens =   1104, progress = 0.99, t =  33.97 s / 32.50 tokens per second
+0.44.270.872 I slot print_timing: id  0 | task 1 | prompt eval time =   35325.11 ms /  1116 tokens (   31.65 ms per token,    31.59 tokens per second)
+0.44.270.889 I slot print_timing: id  0 | task 1 |        eval time =     703.13 ms /     6 tokens (  117.19 ms per token,     8.53 tokens per second)
+0.44.270.891 I slot print_timing: id  0 | task 1 |       total time =   36028.25 ms /  1122 tokens
+0.44.270.895 I slot print_timing: id  0 | task 1 |    graphs reused =          4
+0.44.271.096 I slot      release: id  0 | task 1 | stop processing: n_tokens = 1121, truncated = 0
+0.44.283.058 I srv    operator(): operator(): cleaning up before exit...

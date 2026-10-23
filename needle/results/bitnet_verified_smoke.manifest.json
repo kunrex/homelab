@@ -1,0 +1,762 @@
+{
+  "run_id": "69deefa7110e8c2a5a776da506aee512bf3074c0c00692fdbf8e32bbe989144a",
+  "model": "microsoft/BitNet-b1.58-2B-4T-gguf",
+  "model_revision": "a1f2f1c765812aa8af3f6eda4a313707064bba15",
+  "runtime_commit": "0b341e582afbf9e1011f24744b554c96a3477eb5",
+  "llama_source_commit": "390c307752ab78fd8189f359d6954c9ba1be74af",
+  "build": {
+    "runtime_commit": "0b341e582afbf9e1011f24744b554c96a3477eb5",
+    "llama_source_commit": "390c307752ab78fd8189f359d6954c9ba1be74af",
+    "llama_source_archive": {
+      "url": "https://codeload.github.com/isHuangXin/llama.cpp/tar.gz/390c307752ab78fd8189f359d6954c9ba1be74af",
+      "sha256": "b208b29c44302ea0dbc2bcc27e2995d30b0e3e87bdb670462abb4daf87076b03"
+    },
+    "compiler": "Ubuntu Clang 18.1.3 (1ubuntu1), locally extracted Debian packages",
+    "compiler_debs": {
+      "libomp5-18_1%3a18.1.3-1ubuntu1_amd64.deb": "d3952fab5027e984259edda4c85b7c3e83ea11d61e7fc2c111ab3ee00e30c1ed",
+      "libllvm18_1%3a18.1.3-1ubuntu1_amd64.deb": "af6197096ce3b89aab86de59f01c1b5feb008b2ae1514a03906c0664edb8b0b1",
+      "libclang1-18_1%3a18.1.3-1ubuntu1_amd64.deb": "1ed67106d743ab4f12db2726c5fc11c436c5e1fba613e9f1006bf3fa05cc69bd",
+      "libomp-18-dev_1%3a18.1.3-1ubuntu1_amd64.deb": "62cd9360bccd2f8134a5d6c5f2e5ab462fc0b5e1288add907e3983b0ad6bc212",
+      "clang-18_1%3a18.1.3-1ubuntu1_amd64.deb": "628b16701014ef7ad648380b20ea74b90dd543857f933b3e34d2fc042783de25",
+      "libclang-cpp18_1%3a18.1.3-1ubuntu1_amd64.deb": "e91eda104813ee0468d145d010a4a4e142401f3f17f9a65596c66d416298d018",
+      "llvm-18-linker-tools_1%3a18.1.3-1ubuntu1_amd64.deb": "50f0bcfa784e42f8bf0eac31aeb6a20798fb6174cc31efe021f12ae71af91b23",
+      "libclang-common-18-dev_1%3a18.1.3-1ubuntu1_amd64.deb": "d41631bb752815a8196261d1030c096591c59678c8adfbf2e6a740a691b49e80"
+    },
+    "cmake_cache_sha256": "dcd3dc4d080d7b909a62caaeb6abba93b033fdc75492a78a630d54d0c545d79c",
+    "gemm_config_sha256": "f8d0071e60c4909db1d7d51f9aef692a4e4d8c4e854ac9e28573bd069d1ed0e0",
+    "model_download_seconds": 194.57314479909837,
+    "source_patches": [],
+    "notes": [
+      "Git submodule fetch stalled with empty checkout; used pinned commit archive instead. Runtime reports build 0/unknown because submodule history is absent.",
+      "TL2 disabled; native I2_S kernels, AVX2, default activation-parallel tiling.",
+      "OpenMP enabled via local libomp18. No system packages installed.",
+      "CMake requires LLAMA_BUILD_COMMON=ON and LLAMA_BUILD_TOOLS=ON.",
+      "UI asset download failed for b0; disabled LLAMA_BUILD_UI and LLAMA_USE_PREBUILT_UI; copied tools/ui/static/loading.html to generated build dist so existing archived UI assets embed successfully. No inference source changes."
+    ]
+  },
+  "platform": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+  "command": [
+    "/mnt/persistent/workspace/homelab/needle/vendor/bitnet/build/bin/llama-server",
+    "-m",
+    "/mnt/persistent/workspace/homelab/needle/models/BitNet-b1.58-2B-4T-I2_S.gguf",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "8084",
+    "-ngl",
+    "0",
+    "-c",
+    "4096",
+    "-t",
+    "2",
+    "-tb",
+    "4",
+    "-np",
+    "1",
+    "--slots",
+    "--no-warmup",
+    "--offline",
+    "--no-webui",
+    "--chat-template-file",
+    "/mnt/persistent/workspace/homelab/needle/prompts/bitnet_chat_template.jinja",
+    "--override-kv",
+    "tokenizer.ggml.pre=str:llama-bpe",
+    "--override-kv",
+    "tokenizer.ggml.eos_token_id=int:128009"
+  ],
+  "startup_seconds": 1.8748424854129553,
+  "runtime_props": {
+    "default_generation_settings": {
+      "params": {
+        "seed": 4294967295,
+        "temperature": 0.800000011920929,
+        "dynatemp_range": 0.0,
+        "dynatemp_exponent": 1.0,
+        "top_k": 40,
+        "top_p": 0.949999988079071,
+        "min_p": 0.05000000074505806,
+        "top_n_sigma": -1.0,
+        "xtc_probability": 0.0,
+        "xtc_threshold": 0.10000000149011612,
+        "typical_p": 1.0,
+        "repeat_last_n": 64,
+        "repeat_penalty": 1.0,
+        "presence_penalty": 0.0,
+        "frequency_penalty": 0.0,
+        "dry_multiplier": 0.0,
+        "dry_base": 1.75,
+        "dry_allowed_length": 2,
+        "dry_penalty_last_n": -1,
+        "mirostat": 0,
+        "mirostat_tau": 5.0,
+        "mirostat_eta": 0.10000000149011612,
+        "max_tokens": -1,
+        "n_predict": -1,
+        "n_keep": 0,
+        "n_discard": 0,
+        "ignore_eos": false,
+        "stream": false,
+        "n_probs": 0,
+        "min_keep": 0,
+        "chat_format": "Content-only",
+        "reasoning_format": "none",
+        "reasoning_in_content": false,
+        "generation_prompt": "",
+        "samplers": [
+          "penalties",
+          "dry",
+          "top_n_sigma",
+          "top_k",
+          "typ_p",
+          "top_p",
+          "min_p",
+          "xtc",
+          "temperature"
+        ],
+        "speculative.types": "none",
+        "timings_per_token": false,
+        "post_sampling_probs": false,
+        "backend_sampling": false,
+        "lora": []
+      },
+      "n_ctx": 4096
+    },
+    "total_slots": 1,
+    "model_alias": "/mnt/persistent/workspace/homelab/needle/models/BitNet-b1.58-2B-4T-I2_S.gguf",
+    "model_path": "/mnt/persistent/workspace/homelab/needle/models/BitNet-b1.58-2B-4T-I2_S.gguf",
+    "modalities": {
+      "vision": false,
+      "video": false,
+      "audio": false
+    },
+    "media_marker": "<__media_FjVtiz6gsOKpx4nPVyq2qfSIjAELp8J5__>",
+    "endpoint_slots": true,
+    "endpoint_props": false,
+    "endpoint_metrics": false,
+    "ui": false,
+    "ui_settings": {},
+    "chat_template": "{% set loop_messages = messages %}{% for message in loop_messages %}{% set content = message['role'] | capitalize + ': '+ message['content'] | trim + '<|eot_id|>' %}{{ content }}{% endfor %}{% if add_generation_prompt %}{{ 'Assistant: ' }}{% endif %}",
+    "chat_template_caps": {
+      "supports_object_arguments": false,
+      "supports_parallel_tool_calls": false,
+      "supports_preserve_reasoning": false,
+      "supports_string_content": true,
+      "supports_system_role": true,
+      "supports_tool_calls": false,
+      "supports_tools": false,
+      "supports_typed_content": false
+    },
+    "bos_token": "<|begin_of_text|>",
+    "eos_token": "<|eot_id|>",
+    "build_info": "b0-unknown",
+    "is_sleeping": false,
+    "cors_proxy_enabled": false
+  },
+  "sample_payload": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "Extract only the tool calls explicitly requested by the user, using the supplied tool definitions and known entities. Return only a JSON object with a calls array, with no explanations or other fields. Do not add actions or invent argument values. Omit optional fields unless requested. If no tool can fulfill the request, or required details are missing or ambiguous, return {\"calls\":[]}. A reminder to do something creates a reminder task; it does not perform that action. Calls are dry-run data and are never executed.\n\nFACTS: date: 2026-10-14 Wed 16:00; locale: en-GB; location: home; rooms: [\"study\", \"bedroom\", \"kitchen\"]; thermostat_rooms: [\"bedroom\", \"study\"]; devices: [\"study lamp\", \"bedroom sensor\", \"kitchen speaker\"]; projects: [\"inbox\", \"physics\", \"homelab\"]; scenes: [\"movie night\", \"reading\"]; services: [\"postgres\", \"nextcloud\", \"plex\"]; backup_services: [\"postgres\", \"nextcloud\"]; buckets: [\"documents\", \"photos\"]; objects: {\"documents\": [\"syllabus.pdf\", \"notes.txt\"], \"photos\": [\"holiday.jpg\"]}; task_ids: [42, 73]; device_aliases: {\"lamp\": [\"study lamp\", \"kitchen speaker\"]}\nTOOL REGISTRY (JSON):\n[{\"name\":\"light_power\",\"description\":\"Set lights in a named room.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"room\":{\"type\":\"string\"},\"power\":{\"type\":\"string\",\"enum\":[\"on\",\"off\"]}},\"required\":[\"room\",\"power\"],\"additionalProperties\":false}},{\"name\":\"light_brightness\",\"description\":\"Set room light brightness in percent.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"room\":{\"type\":\"string\"},\"percent\":{\"type\":\"number\",\"minimum\":0,\"maximum\":100}},\"required\":[\"room\",\"percent\"],\"additionalProperties\":false}},{\"name\":\"thermostat_temperature\",\"description\":\"Set a named room thermostat with explicit unit.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"room\":{\"type\":\"string\"},\"temperature\":{\"type\":\"number\"},\"unit\":{\"type\":\"string\",\"enum\":[\"C\",\"F\"]}},\"required\":[\"room\",\"temperature\",\"unit\"],\"additionalProperties\":false}},{\"name\":\"scene_activate\",\"description\":\"Activate an existing scene.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"scene\":{\"type\":\"string\"}},\"required\":[\"scene\"],\"additionalProperties\":false}},{\"name\":\"device_status\",\"description\":\"Read a named device status.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"device\":{\"type\":\"string\"}},\"required\":[\"device\"],\"additionalProperties\":false}},{\"name\":\"task_create\",\"description\":\"Create a task or reminder, not execute its title. Project optional; default inbox. due_text optional, no default; preserve natural language.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"title\":{\"type\":\"string\",\"minLength\":1},\"project\":{\"type\":\"string\",\"default\":\"inbox\"},\"due_text\":{\"type\":\"string\"}},\"required\":[\"title\"],\"additionalProperties\":false}},{\"name\":\"task_list\",\"description\":\"List tasks; project defaults inbox and filter defaults all.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"project\":{\"type\":\"string\",\"default\":\"inbox\"},\"filter\":{\"type\":\"string\",\"enum\":[\"all\",\"overdue\",\"open\",\"completed\"],\"default\":\"all\"}},\"required\":[],\"additionalProperties\":false}},{\"name\":\"task_search\",\"description\":\"Search task text; project defaults inbox.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"string\",\"minLength\":1},\"project\":{\"type\":\"string\",\"default\":\"inbox\"}},\"required\":[\"query\"],\"additionalProperties\":false}},{\"name\":\"task_complete\",\"description\":\"Complete task by known numeric ID only.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"integer\"}},\"required\":[\"id\"],\"additionalProperties\":false}},{\"name\":\"note_save\",\"description\":\"Save a short note verbatim.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\",\"minLength\":1}},\"required\":[\"text\"],\"additionalProperties\":false}},{\"name\":\"timer_start\",\"description\":\"Start a timer with duration in seconds; label optional, no default.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"duration_seconds\":{\"type\":\"integer\",\"minimum\":1},\"label\":{\"type\":\"string\"}},\"required\":[\"duration_seconds\"],\"additionalProperties\":false}},{\"name\":\"service_status\",\"description\":\"Read status of a mock homelab service.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"service\":{\"type\":\"string\"}},\"required\":[\"service\"],\"additionalProperties\":false}},{\"name\":\"backup_request\",\"description\":\"Request a mock backup of a supported service.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"service\":{\"type\":\"string\"}},\"required\":[\"service\"],\"additionalProperties\":false}},{\"name\":\"url_save\",\"description\":\"Save a provided http(s) URL into a named bucket; no fetching in this experiment.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"url\":{\"type\":\"string\",\"pattern\":\"^https?://\\\\S+$\"},\"bucket\":{\"type\":\"string\"}},\"required\":[\"url\",\"bucket\"],\"additionalProperties\":false}},{\"name\":\"storage_link\",\"description\":\"Request temporary link for known object in bucket; expiry_seconds defaults 3600.\",\"parameters\":{\"type\":\"object\",\"properties\":{\"bucket\":{\"type\":\"string\"},\"object\":{\"type\":\"string\"},\"expiry_seconds\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":86400,\"default\":3600}},\"required\":[\"bucket\",\"object\"],\"additionalProperties\":false}}]"
+      },
+      {
+        "role": "user",
+        "content": "Turn off the study lights."
+      }
+    ],
+    "temperature": 0,
+    "seed": 1234,
+    "max_tokens": 512,
+    "stream": false,
+    "cache_prompt": true,
+    "response_format": {
+      "type": "json_schema",
+      "json_schema": {
+        "name": "extraction",
+        "strict": true,
+        "schema": {
+          "type": "object",
+          "properties": {
+            "calls": {
+              "type": "array",
+              "maxItems": 3,
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "const": "light_power"
+                      },
+                      "arguments": {
+                        "type": "object",
+                        "properties": {
+                          "room": {
+                            "type": "string"
+                          },
+                          "power": {
+                            "type": "string",
+                            "enum": [
+                              "on",
+                              "off"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "room",
+                          "power"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "arguments"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "const": "light_brightness"
+                      },
+                      "arguments": {
+                        "type": "object",
+                        "properties": {
+                          "room": {
+                            "type": "string"
+                          },
+                          "percent": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 100
+                          }
+                        },
+                        "required": [
+                          "room",
+                          "percent"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "arguments"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "const": "thermostat_temperature"
+                      },
+                      "arguments": {
+                        "type": "object",
+                        "properties": {
+                          "room": {
+                            "type": "string"
+                          },
+                          "temperature": {
+                            "type": "number"
+                          },
+                          "unit": {
+                            "type": "string",
+                            "enum": [
+                              "C",
+                              "F"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "room",
+                          "temperature",
+                          "unit"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "arguments"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "const": "scene_activate"
+                      },
+                      "arguments": {
+                        "type": "object",
+                        "properties": {
+                          "scene": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "scene"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "arguments"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "const": "device_status"
+                      },
+                      "arguments": {
+                        "type": "object",
+                        "properties": {
+                          "device": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "device"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "arguments"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "const": "task_create"
+                      },
+                      "arguments": {
+                        "type": "object",
+                        "properties": {
+                          "title": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "project": {
+                            "type": "string",
+                            "default": "inbox"
+                          },
+                          "due_text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "title"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "arguments"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "const": "task_list"
+                      },
+                      "arguments": {
+                        "type": "object",
+                        "properties": {
+                          "project": {
+                            "type": "string",
+                            "default": "inbox"
+                          },
+                          "filter": {
+                            "type": "string",
+                            "enum": [
+                              "all",
+                              "overdue",
+                              "open",
+                              "completed"
+                            ],
+                            "default": "all"
+                          }
+                        },
+                        "required": [],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "arguments"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "const": "task_search"
+                      },
+                      "arguments": {
+                        "type": "object",
+                        "properties": {
+                          "query": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "project": {
+                            "type": "string",
+                            "default": "inbox"
+                          }
+                        },
+                        "required": [
+                          "query"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "arguments"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "const": "task_complete"
+                      },
+                      "arguments": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "arguments"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "const": "note_save"
+                      },
+                      "arguments": {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "arguments"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "const": "timer_start"
+                      },
+                      "arguments": {
+                        "type": "object",
+                        "properties": {
+                          "duration_seconds": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "duration_seconds"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "arguments"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "const": "service_status"
+                      },
+                      "arguments": {
+                        "type": "object",
+                        "properties": {
+                          "service": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "service"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "arguments"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "const": "backup_request"
+                      },
+                      "arguments": {
+                        "type": "object",
+                        "properties": {
+                          "service": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "service"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "arguments"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "const": "url_save"
+                      },
+                      "arguments": {
+                        "type": "object",
+                        "properties": {
+                          "url": {
+                            "type": "string",
+                            "pattern": "^https?://\\S+$"
+                          },
+                          "bucket": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "url",
+                          "bucket"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "arguments"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "const": "storage_link"
+                      },
+                      "arguments": {
+                        "type": "object",
+                        "properties": {
+                          "bucket": {
+                            "type": "string"
+                          },
+                          "object": {
+                            "type": "string"
+                          },
+                          "expiry_seconds": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 86400,
+                            "default": 3600
+                          }
+                        },
+                        "required": [
+                          "bucket",
+                          "object"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "arguments"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          },
+          "required": [
+            "calls"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "tokenizer_verification": {
+    "rendering_matches": true,
+    "token_ids_match": true,
+    "probe_token_counts": [
+      1116,
+      14,
+      10
+    ],
+    "official_tokenizer_sha256": "e134af98b985517b4f068e3755ae90d4e9cd2d45d328325dc503f1c6b2d06cc7"
+  },
+  "metadata_overrides": {
+    "tokenizer.ggml.pre": "llama-bpe",
+    "tokenizer.ggml.eos_token_id": 128009
+  },
+  "freeze": {
+    "sha256": {
+      "tools.json": "56d1c0dd37b2a7b0195cfdad826ef2ed769d792a39c2d8f24fdfc670f2061b3b",
+      "mock_context.json": "feedf360ecce78a134d4d779133afe2eb69dab4b94610d5ee8971d06f9944581",
+      "data/cases.json": "07ef1bf7a50b7c99028ffb890f7ccc877af872a633471beeec5d5bfac5f7cc23",
+      "data/evaluation_rules.json": "45f3bb02bf21dac72a4a2e1df8199f03c2660346633a751545e21619871327d4",
+      "evaluation.py": "48e814e3192e2bff65846aa42ccfdcd4c153cca022355cfc8b1eb65854d9d5cb"
+    },
+    "note": "Created before any classification inference. Expected outputs will not be changed based on model answers.",
+    "frozen_at": "2026-10-14T16:13:44.844096+00:00"
+  },
+  "dry_run": true,
+  "split": "development",
+  "smoke_only": true,
+  "case_ids": [],
+  "seed": 20261014,
+  "repetitions": 0,
+  "source_sha256": {
+    "benchmark_bitnet.py": "9a271d0d7f72bc494a46c4497d04242036c4171f95b5629353e0f756ec9053cd",
+    "bitnet_adapter.py": "0d22c61b86ccab536aef115b8c6d9a2fea1402e4bafae230a84257e93eebb2ac",
+    "benchmark_needle.py": "231917f8002b18074422c1c84150eb40bbb429f8d288ba603eb76c93d836299f",
+    "needle_adapter.py": "236b90e1cea8328e1357010e0da4d50d209491782aec34ce9efb501276bb9b97",
+    "contract.py": "a8037bd65dfed199f72b547d6a0e2f01f19cf28d3ca0307366bacca070cfde1d",
+    "evaluation.py": "48e814e3192e2bff65846aa42ccfdcd4c153cca022355cfc8b1eb65854d9d5cb",
+    "prompts/bitnet_extraction.md": "f7de3da80fcb110933b1a002ba1b87a540ee1b3b387056013baf7fbcc9211b8c",
+    "prompts/bitnet_chat_template.jinja": "dae57a011117d68afc11906cd5bfe7124df8027a2fcfe5134a7184aaba26fc1b",
+    "results/bitnet_protocol.md": "efac5a049bc53dc1ba232c08ea505fdd4482ac6a13a9261cc9de7edc9919fb89",
+    "requirements-bitnet.lock": "8d525bc22bc8628ad6802f450c59040f69fe687267f484888c51526a1bf600c5"
+  },
+  "artifacts": {
+    "models/BitNet-b1.58-2B-4T-I2_S.gguf": {
+      "sha256": "4221b252fdd5fd25e15847adfeb5ee88886506ba50b8a34548374492884c2162",
+      "bytes": 1187801280
+    },
+    "vendor/bitnet/build/bin/llama-server": {
+      "sha256": "3efca6ea41db57f96e7e7f4c3db48e590749d194b7b2a3d4c0c14241fe68bea5",
+      "bytes": 16016
+    },
+    "vendor/bitnet/build/bin/libmtmd.so.0.0.0": {
+      "sha256": "e71a199725598cc83acf90d6bee7f21055b567bda500945f8e91f0beb6aed5cc",
+      "bytes": 1228048
+    },
+    "vendor/bitnet/build/bin/libllama-common.so.0.0.0": {
+      "sha256": "b5948b6d3b29c470568e432b974386d3f86e51ab49c755d424638142fa4c3444",
+      "bytes": 5599904
+    },
+    "vendor/bitnet/build/bin/libllama.so.0.0.0": {
+      "sha256": "94ee0c444afb7029f583f7a846bade4aac043d0541c4e7814c3369ca092d842d",
+      "bytes": 3752136
+    },
+    "vendor/bitnet/build/bin/libggml-base.so.0.15.3": {
+      "sha256": "b9b8e6a4d9bc5a5938e070317c065e036c53c79ecc75eddb98c23c54338f839d",
+      "bytes": 920720
+    },
+    "vendor/bitnet/build/bin/libllama-server-impl.so": {
+      "sha256": "aef900019a5a11ecd1e78f8850dfbf4802ce92427a222c7b961e10524f315dd4",
+      "bytes": 7725152
+    },
+    "vendor/bitnet/build/bin/libggml.so.0.15.3": {
+      "sha256": "eebc75075f3c0a5cc57add5604552af411d407e73573eaee70d592182bf1b4b3",
+      "bytes": 52472
+    },
+    "vendor/bitnet/build/bin/libggml-cpu.so.0.15.3": {
+      "sha256": "829e26f50aaba35ad39a05fe4add7b57ea169f25a7066ea3fba99b6e8807b409",
+      "bytes": 1448392
+    }
+  },
+  "confidence": null,
+  "grounding_gate": "not provided by BitNet",
+  "four_route_accuracy": "not applicable",
+  "timing": "HTTP native completion + Python validation; failures included; warm-up excluded",
+  "cache_policy": "fresh system/user conversation; shared prefix cache enabled",
+  "resolved_dependencies": [
+    "annotated-types==0.8.0",
+    "anyio==4.15.1",
+    "attrs==26.1.0",
+    "certifi==2026.7.22",
+    "click==8.5.0",
+    "fastapi==0.115.12",
+    "filelock==4.2.0",
+    "fsspec==2026.9.0",
+    "h11==0.16.0",
+    "hf-xet==1.7.0",
+    "httpcore==1.0.9",
+    "httpcore2==2.13.1",
+    "httpx==0.28.1",
+    "httpx2==2.13.1",
+    "huggingface_hub==2.2.0",
+    "idna==3.20",
+    "iniconfig==2.3.1",
+    "jsonschema==4.23.0",
+    "jsonschema-specifications==2025.9.1",
+    "packaging==26.3",
+    "pluggy==1.6.0",
+    "psutil==7.0.0",
+    "pydantic==2.14.1",
+    "pydantic_core==2.50.1",
+    "pytest==8.3.5",
+    "PyYAML==6.0.3",
+    "referencing==0.37.0",
+    "rpds-py==2026.9.1",
+    "starlette==0.46.2",
+    "tokenizers==0.23.3",
+    "tqdm==4.70.1",
+    "truststore==0.10.5",
+    "typing-inspection==0.4.4",
+    "typing_extensions==4.16.0",
+    "uvicorn==0.34.2"
+  ]
+}

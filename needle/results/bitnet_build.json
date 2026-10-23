@@ -1,0 +1,30 @@
+{
+  "runtime_commit": "0b341e582afbf9e1011f24744b554c96a3477eb5",
+  "llama_source_commit": "390c307752ab78fd8189f359d6954c9ba1be74af",
+  "llama_source_archive": {
+    "url": "https://codeload.github.com/isHuangXin/llama.cpp/tar.gz/390c307752ab78fd8189f359d6954c9ba1be74af",
+    "sha256": "b208b29c44302ea0dbc2bcc27e2995d30b0e3e87bdb670462abb4daf87076b03"
+  },
+  "compiler": "Ubuntu Clang 18.1.3 (1ubuntu1), locally extracted Debian packages",
+  "compiler_debs": {
+    "libomp5-18_1%3a18.1.3-1ubuntu1_amd64.deb": "d3952fab5027e984259edda4c85b7c3e83ea11d61e7fc2c111ab3ee00e30c1ed",
+    "libllvm18_1%3a18.1.3-1ubuntu1_amd64.deb": "af6197096ce3b89aab86de59f01c1b5feb008b2ae1514a03906c0664edb8b0b1",
+    "libclang1-18_1%3a18.1.3-1ubuntu1_amd64.deb": "1ed67106d743ab4f12db2726c5fc11c436c5e1fba613e9f1006bf3fa05cc69bd",
+    "libomp-18-dev_1%3a18.1.3-1ubuntu1_amd64.deb": "62cd9360bccd2f8134a5d6c5f2e5ab462fc0b5e1288add907e3983b0ad6bc212",
+    "clang-18_1%3a18.1.3-1ubuntu1_amd64.deb": "628b16701014ef7ad648380b20ea74b90dd543857f933b3e34d2fc042783de25",
+    "libclang-cpp18_1%3a18.1.3-1ubuntu1_amd64.deb": "e91eda104813ee0468d145d010a4a4e142401f3f17f9a65596c66d416298d018",
+    "llvm-18-linker-tools_1%3a18.1.3-1ubuntu1_amd64.deb": "50f0bcfa784e42f8bf0eac31aeb6a20798fb6174cc31efe021f12ae71af91b23",
+    "libclang-common-18-dev_1%3a18.1.3-1ubuntu1_amd64.deb": "d41631bb752815a8196261d1030c096591c59678c8adfbf2e6a740a691b49e80"
+  },
+  "cmake_cache_sha256": "dcd3dc4d080d7b909a62caaeb6abba93b033fdc75492a78a630d54d0c545d79c",
+  "gemm_config_sha256": "f8d0071e60c4909db1d7d51f9aef692a4e4d8c4e854ac9e28573bd069d1ed0e0",
+  "model_download_seconds": 194.57314479909837,
+  "source_patches": [],
+  "notes": [
+    "Git submodule fetch stalled with empty checkout; used pinned commit archive instead. Runtime reports build 0/unknown because submodule history is absent.",
+    "TL2 disabled; native I2_S kernels, AVX2, default activation-parallel tiling.",
+    "OpenMP enabled via local libomp18. No system packages installed.",
+    "CMake requires LLAMA_BUILD_COMMON=ON and LLAMA_BUILD_TOOLS=ON.",
+    "UI asset download failed for b0; disabled LLAMA_BUILD_UI and LLAMA_USE_PREBUILT_UI; copied tools/ui/static/loading.html to generated build dist so existing archived UI assets embed successfully. No inference source changes."
+  ]
+}

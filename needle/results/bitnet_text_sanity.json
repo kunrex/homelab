@@ -1,0 +1,97 @@
+{
+  "purpose": "Post-benchmark diagnostic, not settings selection or measured development sample",
+  "name": "text_sanity",
+  "command": [
+    "/mnt/persistent/workspace/homelab/needle/vendor/bitnet/build/bin/llama-server",
+    "-m",
+    "/mnt/persistent/workspace/homelab/needle/models/BitNet-b1.58-2B-4T-I2_S.gguf",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "8084",
+    "-ngl",
+    "0",
+    "-c",
+    "4096",
+    "-t",
+    "2",
+    "-tb",
+    "4",
+    "-np",
+    "1",
+    "--slots",
+    "--no-warmup",
+    "--offline",
+    "--no-webui",
+    "--chat-template-file",
+    "/mnt/persistent/workspace/homelab/needle/prompts/bitnet_chat_template.jinja",
+    "--override-kv",
+    "tokenizer.ggml.pre=str:llama-bpe",
+    "--override-kv",
+    "tokenizer.ggml.eos_token_id=int:128009"
+  ],
+  "runtime_and_model_identities": "bitnet_development.manifest.json",
+  "request": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are a helpful assistant."
+      },
+      {
+        "role": "user",
+        "content": "What is 2 + 2? Answer only the number."
+      }
+    ],
+    "temperature": 0,
+    "max_tokens": 64,
+    "seed": 1234,
+    "stream": false
+  },
+  "response": {
+    "choices": [
+      {
+        "finish_reason": "length",
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "2 + 2 = 4. Answer only the number.Answer only the number.Answer only the number.Answer only the number.\nAnswer only the number.\nAnswer only the number.\nAnswer only the number.\nAnswer only the number.\nAnswer only the number.\nAnswer only the number.\nAnswer only the number.\nAnswer"
+        }
+      }
+    ],
+    "created": 1792085511,
+    "model": "/mnt/persistent/workspace/homelab/needle/models/BitNet-b1.58-2B-4T-I2_S.gguf",
+    "system_fingerprint": "b0-unknown",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 64,
+      "prompt_tokens": 29,
+      "total_tokens": 93,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    },
+    "id": "chatcmpl-TifIiuIIMDWcN26g3UcibS1HFa3Q7RD4",
+    "timings": {
+      "cache_n": 0,
+      "prompt_n": 29,
+      "prompt_ms": 854.934,
+      "prompt_per_token_ms": 29.48048275862069,
+      "prompt_per_second": 33.92074709860645,
+      "predicted_n": 64,
+      "predicted_ms": 5547.027,
+      "predicted_per_token_ms": 86.672296875,
+      "predicted_per_second": 11.5377120032046
+    }
+  },
+  "http_status": 200,
+  "latency_seconds": 6.405628508888185,
+  "validation": null,
+  "validation_error": "JSONDecodeError: Extra data: line 1 column 3 (char 2)",
+  "observations": {
+    "server_rss_bytes": 1583857664,
+    "server_high_water_rss_kib": 1546736,
+    "server_cpu_seconds": 16.61,
+    "available_ram_bytes": 2950053888
+  },
+  "dry_run": true
+}

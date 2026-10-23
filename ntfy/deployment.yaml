@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ntfy-deployment
+  labels:
+    app: ntfy-deployment
+spec:
+  revisionHistoryLimit: 1
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ntfy
+  template:
+    metadata:
+      labels:
+        app: ntfy
+    spec:
+      containers:
+        - name: ntfy 
+          image: binwiederhier/ntfy:v2.33.0 # set deployed version
+          args: ["serve"]
+          env:  
+            - name: TZ 
+              value: Asia/Kolkata
+            - name: NTFY_DEBUG 
+              value: "false"
+            - name: NTFY_LOG_LEVEL 
+              value: INFO
+            - name: NTFY_BASE_URL 
+              value: https://notifications.kvn4l.xyz
+          ports: 
+            - containerPort: 80
+              name: http-ntfy
+          resources:
+            limits:
+              cpu:  200m
+              memory: 300Mi
+            requests:
+              cpu: 150m
+              memory: 150Mi
+          volumeMounts:
+            - mountPath: /etc/ntfy/server.yml
+              subPath: server.yml
+              name: ntfy-config
+            - mountPath: /var/cache/ntfy
+              name: cache-volume 
+      volumes:
+        - name: ntfy-config
+          configMap: 
+            name: ntfy-config
+        - name: cache-volume
+          persistentVolumeClaim: # stores /cache/ntfy in defined pv
+            claimName: ntfy-data

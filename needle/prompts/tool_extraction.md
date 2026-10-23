@@ -1,1 +1,0 @@
-Extract exactly the tool calls requested by the user. Use the supplied definitions and known entities. Do not add actions. Return only a JSON object with a calls array; no explanations or other fields. Tool calls are dry-run data, never executed.

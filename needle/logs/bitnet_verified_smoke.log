@@ -1,7 +1,0 @@
-Saved smoke repetition -1: inference_error
-Traceback (most recent call last):
-  File "/mnt/persistent/workspace/homelab/needle/benchmark_bitnet.py", line 208, in <module>
-    main()
-  File "/mnt/persistent/workspace/homelab/needle/benchmark_bitnet.py", line 196, in main
-    raise RuntimeError('Inference failed; record saved, stopping without retry')
-RuntimeError: Inference failed; record saved, stopping without retry

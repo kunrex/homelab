@@ -1,8 +1,0 @@
-{
-  "prompt": "prompts/v2.md",
-  "sha256": "b79165847b7034c42fe59fa567020bf8e7e562573c37493a20ebb984db80388b",
-  "frozen_at": "2026-10-14T17:24:00.308557+00:00",
-  "selection_rule": "max development full-success count, then route accuracy, then valid-response count; ties keep baseline",
-  "held_out_reused": false,
-  "held_out_exposure": "No held-out outcome summaries or examples were inspected to guide v2 or selection; stored baseline held-out data is opened for reporting only after this freeze."
-}

@@ -1,6 +1,0 @@
-Traceback (most recent call last):
-  File "/mnt/persistent/workspace/homelab/needle/benchmark_bitnet.py", line 184, in <module>
-    main()
-  File "/mnt/persistent/workspace/homelab/needle/benchmark_bitnet.py", line 120, in main
-    raise RuntimeError('Runtime chat template differs from official tokenizer template')
-RuntimeError: Runtime chat template differs from official tokenizer template

@@ -1,0 +1,128 @@
+services:
+  node-exporter:
+    image: prom/node-exporter:latest
+    container_name: node-exporter
+    restart: unless-stopped
+    network_mode: host
+    pid: host
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro,rslave
+    command:
+      - '--path.procfs=/host/proc'
+      - '--path.rootfs=/rootfs'
+      - '--path.sysfs=/host/sys'
+      - '--web.listen-address=127.0.0.1:9100'
+      - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    restart: unless-stopped
+    network_mode: host
+    extra_hosts:
+      - 'k3s-node:${K3S_NODE_IP:?Set K3S_NODE_IP to this control-plane nodes InternalIP}'
+    volumes:
+      - ./prometheus.yaml:/etc/prometheus/prometheus.yaml:ro
+      - type: bind
+        source: ./credentials
+        target: /etc/prometheus/credentials
+        read_only: true
+        bind:
+          create_host_path: false
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yaml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.listen-address=0.0.0.0:9090'
+  stats-api:
+    build: ./stats-api
+    restart: unless-stopped
+    cpus: 0.5
+    mem_limit: 128m
+    memswap_limit: 128m
+    pids_limit: 64
+    depends_on:
+      - prometheus
+    environment:
+      PROMETHEUS_URL: http://host.docker.internal:9090
+      GOMEMLIMIT: 96MiB
+      NAMESPACE_REGEX: ${STATS_NAMESPACE_REGEX:-.*}
+      DISK_MOUNTPOINT: ${STATS_DISK_MOUNTPOINT:-/}
+      NETWORK_DEVICE_REGEX: ${STATS_NETWORK_DEVICE_REGEX:-(eth|en|eno|ens|enp|wlan|wlp).*}
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    ports:
+      - '127.0.0.1:8080:8080'
+    networks:
+      - monitoring
+      - stats-public
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Set TUNNEL_TOKEN}
+    restart: unless-stopped
+    depends_on:
+      - stats-api
+    networks:
+      - stats-public
+    user: '65532:65532'
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    cpus: 0.5
+    mem_limit: 128m
+    memswap_limit: 128m
+    pids_limit: 64
+  tailscale:
+    image: tailscale/tailscale:latest
+    container_name: tailscale-grafana
+    hostname: grafana
+    restart: unless-stopped
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:?Set TS_AUTHKEY in .env}
+      TS_EXTRA_ARGS: '--advertise-tags=tag:monitoring'
+      TS_AUTH_ONCE: 'true'
+      TS_HOSTNAME: grafana
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: 'true'
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - tailscale_data:/var/lib/tailscale
+      - ./ts-config:/config:ro
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    networks:
+      - monitoring
+  grafana:
+    image: grafana/grafana-enterprise:latest
+    container_name: grafana
+    restart: unless-stopped
+    network_mode: service:tailscale
+    depends_on:
+      - tailscale
+    environment:
+      GF_SERVER_ROOT_URL: ${GF_SERVER_ROOT:?Set GF_SERVER_ROOT to Grafanas full tailnet HTTPS URL}
+      GF_PLUGINS_PREINSTALL: ${GF_PLUGINS_PREINSTALL:-}
+    volumes:
+      - grafana_storage:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+
+volumes:
+  tailscale_data: {}
+  prometheus_data: {}
+  grafana_storage: {}
+
+networks:
+  monitoring:
+    driver: bridge
+  stats-public: # tunnel outside grafanas network
+    driver: bridge

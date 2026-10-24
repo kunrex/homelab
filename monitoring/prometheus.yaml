@@ -1,0 +1,34 @@
+global:
+  scrape_interval: 30s
+
+scrape_configs:
+  - job_name: node
+    static_configs:
+      - targets: ['127.0.0.1:9100']
+
+  # Embedded k3s components share a registry. Scrape their ordinary /metrics once
+  # per server instead of duplicating kubelet/scheduler/controller-manager jobs.
+  - job_name: k3s-apiserver
+    scheme: https
+    authorization:
+      credentials_file: /etc/prometheus/credentials/k8s-token
+    tls_config:
+      ca_file: /etc/prometheus/credentials/k3s-server-ca.crt
+    static_configs:
+      - targets: ['127.0.0.1:6443']
+
+  # cAdvisor has a separate endpoint, not replaced by the shared registry scrape.
+  - job_name: k3s-cadvisor
+    scheme: https
+    metrics_path: /metrics/cadvisor
+    authorization:
+      credentials_file: /etc/prometheus/credentials/k8s-token
+    tls_config:
+      ca_file: /etc/prometheus/credentials/k3s-server-ca.crt
+    static_configs:
+      - targets: ['127.0.0.1:10250']
+
+  - job_name: kube-state-metrics
+    static_configs:
+      # Compose maps this alias to the real node InternalIP from K3S_NODE_IP.
+      - targets: ['k3s-node:30080']

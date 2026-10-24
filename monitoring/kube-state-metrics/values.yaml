@@ -1,0 +1,18 @@
+# source: prometheus-community/kube-state-metrics chart 8.6.0 (app v2.20.0 / Kubernetes 1.36).
+fullnameOverride: kube-state-metrics
+replicas: 1
+service:
+  type: NodePort
+  port: 8080
+  nodePort: 30080
+rbac:
+  create: true
+serviceAccount:
+  create: true
+# Prometheus is outside Kubernetes so disable monitoring and scraping
+prometheusScrape: false
+prometheus:
+  monitor:
+    enabled: false
+  scrapeconfig:
+    enabled: false

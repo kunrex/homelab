@@ -15,6 +15,35 @@ type deployment struct {
 	ObservedSamples int      `json:"observedSamples24h"`
 }
 
+// Only the services widget uses this shape; legacy Deployment JSON is unchanged.
+type serviceDeployment struct {
+	deployment
+	MemoryWorkingSetBytes *float64 `json:"memoryWorkingSetBytes"`
+}
+
+func (a *api) deploymentMemory(ctx context.Context, now time.Time) (map[string]*float64, error) {
+	ns := `namespace=~` + strconv.Quote(a.namespaces)
+	cadvisor := ` and on(instance) ((up{job="k3s-cadvisor"} == 1) and (timestamp(up{job="k3s-cadvisor"}) > time() - 90))`
+	owners := ` and on(instance) ((up{job="kube-state-metrics"} == 1) and (timestamp(up{job="kube-state-metrics"}) > time() - 90))`
+	// Deduplicate scrape copies of each container before summing pods.
+	memory := `sum by(namespace,pod) (max by(namespace,pod,container) (container_memory_working_set_bytes{job="k3s-cadvisor",` + ns + `,namespace!="",pod!="",container!="",container!="POD"}` + cadvisor + `))`
+	podOwner := `max by(namespace,pod,replicaset) (label_replace((kube_pod_owner{job="kube-state-metrics",` + ns + `,namespace!="",pod!="",owner_name!="",owner_kind="ReplicaSet",owner_is_controller="true"} == 1)` + owners + `, "replicaset", "$1", "owner_name", "(.+)"))`
+	rsOwner := `max by(namespace,replicaset,deployment) (label_replace((kube_replicaset_owner{job="kube-state-metrics",` + ns + `,namespace!="",replicaset!="",owner_name!="",owner_kind="Deployment",owner_is_controller="true"} == 1)` + owners + `, "deployment", "$1", "owner_name", "(.+)"))`
+	// Drop ambiguous ownership rather than multiplying memory or causing many-to-many joins.
+	podOwner = `(` + podOwner + `) and on(namespace,pod) (count by(namespace,pod) (` + podOwner + `) == 1)`
+	rsOwner = `(` + rsOwner + `) and on(namespace,replicaset) (count by(namespace,replicaset) (` + rsOwner + `) == 1)`
+	query := `sum by(namespace,deployment) ((` + memory + `) * on(namespace,pod) group_left(replicaset) (` + podOwner + `) * on(namespace,replicaset) group_left(deployment) (` + rsOwner + `))`
+	series, err := a.prom.query_single(ctx, query, now)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]*float64)
+	for _, s := range series {
+		out[s.Metric["namespace"]+"/"+s.Metric["deployment"]] = number(s.Value)
+	}
+	return out, nil
+}
+
 func (a *api) deployments(ctx context.Context, now time.Time) (map[string][]deployment, bool, error) {
 	selector := `{job="kube-state-metrics",namespace=~` + strconv.Quote(a.namespaces) + `}`
 	desired := `max by(namespace,deployment) (kube_deployment_spec_replicas` + selector + `)`

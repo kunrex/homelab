@@ -76,7 +76,7 @@ func TestSimultaneousColdRoutes(t *testing.T) {
 			t.Fatal("refresh did not finish")
 		}
 	}
-	if calls.Load() != 42 { // 13 + 13 + 5 + 3 + 3 + 5
+	if calls.Load() != 44 { // 13 + 13 + 6 + 3 + 3 + 6
 		t.Fatal(calls.Load())
 	}
 	refill(a)
@@ -86,7 +86,7 @@ func TestSimultaneousColdRoutes(t *testing.T) {
 			t.Fatalf("%s: missing independent cache or refresh not released", path)
 		}
 	}
-	if calls.Load() != 42 {
+	if calls.Load() != 44 {
 		t.Fatal("cache missed", calls.Load())
 	}
 }
@@ -97,9 +97,9 @@ func TestIndependentPayloadsAndQueries(t *testing.T) {
 		calls      int
 		fields     string
 	}{
-		{"/api/stats/current", "current", 5, "updatedAt,rateWindow,fresh,metrics"},
+		{"/api/stats/current", "current", 6, "updatedAt,rateWindow,fresh,metrics,hardware"},
 		{"/api/stats/history?range=12h", "history", 3, "updatedAt,history"},
-		{"/api/stats/services", "services", 5, "updatedAt,fresh,deploymentDataFresh,deployments"},
+		{"/api/stats/services", "services", 6, "updatedAt,fresh,deploymentDataFresh,deployments"},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			t.Setenv("NAMESPACE_REGEX", "apps|media")

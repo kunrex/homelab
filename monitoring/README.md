@@ -10,7 +10,7 @@ Run Docker Engine and k3s on the same Linux control-plane host. Monitoring conta
 - **node-exporter:** reports host CPU, RAM, disk, and network metrics on `127.0.0.1:9100`.
 - **kube-state-metrics:** runs in Kubernetes and reports cluster-wide object state, including deployments and replicas.
 - **Grafana:** queries Prometheus and serves dashboards through Tailscale Serve. No host port is published; Funnel is disabled.
-- **Stats API:** serves independent `/api/stats/current`, `/api/stats/history?range=1h|12h`, and `/api/stats/services` widgets for current usage, 60-point CPU/network history, and deployment health by namespace. Legacy `/api/stats` still returns the combined response. Its host port is bound to `127.0.0.1:8080`.
+- **Stats API:** serves independent `/api/stats/current`, `/api/stats/history?range=1h|12h`, and `/api/stats/services` widgets for current usage plus labeled load/temperature/fan readings, 60-point CPU/network history, and deployment health plus working-set memory by namespace. Hardware and memory are Prometheus-backed; unavailable readings stay unknown. Legacy `/api/stats` still returns its unchanged combined response without these additions. Its host port is bound to `127.0.0.1:8080`.
 - **cloudflared:** connects Cloudflare to the stats API over the dedicated `stats-public` Docker network, separate from Grafana's `monitoring` network.
 
 Resource metrics cover this host, while deployment state covers the cluster. To monitor additional hosts, deploy node-exporter on each and add their node/kubelet scrape targets with appropriate TLS and firewall rules.

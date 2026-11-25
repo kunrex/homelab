@@ -120,6 +120,15 @@ func (a *api) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fresh = allPresent(metrics)
 	}
 
+	if slot == 2 {
+		hardware, err := a.hardware(ctx, now)
+		if err != nil {
+			fail(err)
+			return
+		}
+		payload["hardware"] = hardware
+	}
+
 	if slot <= 1 || slot == 5 {
 		deployments, deploymentFresh, err := a.deployments(ctx, now)
 		if err != nil {
@@ -127,6 +136,24 @@ func (a *api) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		payload["deployments"] = deployments
+		if slot == 5 {
+			memory, err := a.deploymentMemory(ctx, now)
+			if err != nil {
+				fail(err)
+				return
+			}
+			services := make(map[string][]serviceDeployment)
+			for namespace, rows := range deployments {
+				for _, d := range rows {
+					var value *float64
+					if deploymentFresh {
+						value = memory[namespace+"/"+d.Name]
+					}
+					services[namespace] = append(services[namespace], serviceDeployment{deployment: d, MemoryWorkingSetBytes: value})
+				}
+			}
+			payload["deployments"] = services
+		}
 		payload["deploymentDataFresh"] = deploymentFresh
 		fresh = fresh && deploymentFresh
 	}

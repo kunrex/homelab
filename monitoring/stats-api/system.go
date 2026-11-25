@@ -19,7 +19,7 @@ func newAPI(p prometheus) (*api, error) {
 	// failed exporters shouldn't leave the last sample looking like the current one
 	node := ` and on(instance) ((up{job="node"} == 1) and (timestamp(up{job="node"}) > time() - 90))`
 	disk := `node_filesystem_%s_bytes{job="node",mountpoint=` + strconv.Quote(env("DISK_MOUNTPOINT", "/")) + `,fstype!~"tmpfs|overlay|squashfs|ramfs"}`
-	return &api{prom: p, namespaces: ns, tokens: 5, lastToken: time.Now(), metrics: map[string]string{
+	return &api{prom: p, namespaces: ns, tokens: requestBurst, lastToken: time.Now(), metrics: map[string]string{
 		"cpuPercent":                    `100 * (1 - avg(rate(node_cpu_seconds_total{job="node",mode="idle"}[5m])` + node + `))`,
 		"memoryPercent":                 `100 * (1 - sum(node_memory_MemAvailable_bytes{job="node"}` + node + `) / sum(node_memory_MemTotal_bytes{job="node"}` + node + `))`,
 		"diskPercent":                   `100 * (1 - sum(` + fmt.Sprintf(disk, "avail") + node + `) / sum(` + fmt.Sprintf(disk, "size") + node + `))`,

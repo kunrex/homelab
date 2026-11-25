@@ -227,7 +227,7 @@ func TestHistoryErrorDoesNotCachePartialResponse(t *testing.T) {
 			t.Fatal("expected uncached error", w.Code)
 		}
 	}
-	if rangeCalls.Load() != 2 || a.cache[0].body != nil || a.refreshing {
+	if rangeCalls.Load() != 2 || a.cache[0].body != nil || a.refreshing[0] {
 		t.Fatal("partial response or error was cached")
 	}
 }

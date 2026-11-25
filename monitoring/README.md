@@ -10,7 +10,7 @@ Run Docker Engine and k3s on the same Linux control-plane host. Monitoring conta
 - **node-exporter:** reports host CPU, RAM, disk, and network metrics on `127.0.0.1:9100`.
 - **kube-state-metrics:** runs in Kubernetes and reports cluster-wide object state, including deployments and replicas.
 - **Grafana:** queries Prometheus and serves dashboards through Tailscale Serve. No host port is published; Funnel is disabled.
-- **Stats API:** returns current usage, 60-point CPU/network history, and deployment health by namespace at `/api/stats`. Its host port is bound to `127.0.0.1:8080`.
+- **Stats API:** serves independent `/api/stats/current`, `/api/stats/history?range=1h|12h`, and `/api/stats/services` widgets for current usage, 60-point CPU/network history, and deployment health by namespace. Legacy `/api/stats` still returns the combined response. Its host port is bound to `127.0.0.1:8080`.
 - **cloudflared:** connects Cloudflare to the stats API over the dedicated `stats-public` Docker network, separate from Grafana's `monitoring` network.
 
 Resource metrics cover this host, while deployment state covers the cluster. To monitor additional hosts, deploy node-exporter on each and add their node/kubelet scrape targets with appropriate TLS and firewall rules.
@@ -184,12 +184,16 @@ Grafana shares Tailscale's network namespace. Tailscale Serve forwards to `127.0
 
 ## 6. Publish the stats API
 
-In Cloudflare, configure the tunnel's public hostname with HTTP origin **`http://stats-api:8080`**. Route `/api/stats` to the API and reject other paths. Configure edge rate limiting and restrict `STATS_NAMESPACE_REGEX` before publishing workload names.
+In Cloudflare, configure the tunnel's public hostname with HTTP origin **`http://stats-api:8080`**. Allow exactly `/api/stats`, `/api/stats/current`, `/api/stats/history`, and `/api/stats/services`, rejecting other paths. A regex path allowlist is `^/api/stats(/(current|history|services))?$` (match the URL path, not the query string; permit history's `range` parameter). Do not broadly allow `/api/*`. Configure edge rate limiting and restrict `STATS_NAMESPACE_REGEX` before publishing workload names.
 
 ```bash
-curl --fail 'https://YOUR_STATS_HOSTNAME/api/stats'
-curl --fail 'https://YOUR_STATS_HOSTNAME/api/stats?range=12h'
+curl --fail 'https://YOUR_STATS_HOSTNAME/api/stats/current'
+curl --fail 'https://YOUR_STATS_HOSTNAME/api/stats/history?range=12h'
+curl --fail 'https://YOUR_STATS_HOSTNAME/api/stats/services'
+curl --fail 'https://YOUR_STATS_HOSTNAME/api/stats' # legacy compatibility
 ```
+
+Each route/range has an independent 30-second cache and refresh slot; a slow legacy or service refresh does not block current/history widgets. The shared application limiter remains 2 requests/second, with a burst of 6 to accommodate two simultaneous three-widget loads. Cache hits and invalid requests count; use edge protection as well.
 
 Do not expose Prometheus, kube-state-metrics, or Grafana through this tunnel. The API is unauthenticated; use a same-origin website proxy or configure an appropriate CORS policy for browser access. See the [API documentation](stats-api/README.md) for response fields and request limits.
 

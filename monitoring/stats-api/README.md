@@ -8,8 +8,10 @@ Complete the [monitoring setup](../README.md), then run from the project root:
 
 ```bash
 docker compose up -d --build stats-api
-curl --fail 'http://127.0.0.1:8080/api/stats'
-curl --fail 'http://127.0.0.1:8080/api/stats?range=12h'
+curl --fail 'http://127.0.0.1:8080/api/stats/current'
+curl --fail 'http://127.0.0.1:8080/api/stats/history?range=12h'
+curl --fail 'http://127.0.0.1:8080/api/stats/services'
+curl --fail 'http://127.0.0.1:8080/api/stats' # legacy combined response
 ```
 
 The host listener is bound to localhost. For public access, set `TUNNEL_TOKEN` in `.env`, configure the Cloudflare tunnel origin as **`http://stats-api:8080`**, and start the connector:
@@ -19,7 +21,7 @@ docker compose up -d cloudflared
 curl --fail 'https://YOUR_STATS_HOSTNAME/api/stats'
 ```
 
-Allow `/api/stats` through the tunnel and reject other paths. Configure Cloudflare edge rate limiting and select which namespaces to publish. For browser access, use a same-origin website proxy or configure an appropriate CORS policy. The API has no authentication or CORS headers.
+Allow exactly `/api/stats`, `/api/stats/current`, `/api/stats/history`, and `/api/stats/services` through the tunnel and reject other paths. For a regex path rule, use `^/api/stats(/(current|history|services))?$` on the URL path (not the query string); do not broadly allow `/api/*` or expose Prometheus. Permit the history `range` query parameter. Configure Cloudflare edge rate limiting and select which namespaces to publish. For browser access, use a same-origin website proxy or configure an appropriate CORS policy. The API has no authentication or CORS headers.
 
 ## Configuration
 
@@ -35,15 +37,26 @@ Use `ip -br link` on the host to choose external interfaces. Exclude bridges, ve
 
 When running the binary directly, use `NAMESPACE_REGEX`, `DISK_MOUNTPOINT`, `NETWORK_DEVICE_REGEX`, and `PROMETHEUS_URL` (default `http://host.docker.internal:9090`). The binary listens on port 8080; Compose provides the localhost-only host binding.
 
-## Endpoint
+## Endpoints
 
-**`GET /api/stats?range=1h`** returns current resource usage, chart history, and deployments grouped by namespace.
+All routes are GET-only (other methods return 405 with `Allow: GET`). Prefer the independent routes for separate widgets:
 
-`range` accepts exactly **`1h`** or **`12h`**, defaulting to `1h` when omitted or empty. Other values return 400. The parameter controls chart history only; deployment availability always covers the last 24 hours.
+| Route | Response fields | Upstream queries per refresh |
+|---|---|---|
+| `/api/stats/current` | `updatedAt`, `rateWindow`, `fresh`, `metrics` | 5 instant host queries |
+| `/api/stats/history?range=1h` | `updatedAt`, `history` | 3 CPU/network range queries |
+| `/api/stats/services` | `updatedAt`, `fresh`, `deploymentDataFresh`, `deployments` | 5 deployment/scrape queries |
+| `/api/stats?range=1h` (legacy) | All combined fields listed below | 13 queries |
+
+History `range` accepts exactly **`1h`** or **`12h`**, defaulting to `1h` when omitted or empty. Other values return 400. New routes reject unknown query parameters, duplicate parameters, and malformed query encoding with 400; current and services accept no query parameters. The legacy route retains its existing permissive parsing: unknown parameters are ignored and the first `range` value is used.
+
+The parameter controls chart history only; deployment availability always covers the last 24 hours. No hardware inventory, additional memory metrics, or 30-day availability bars are included.
+
+Current `fresh` checks only the five host metrics; services `fresh` equals `deploymentDataFresh`. Legacy `fresh` requires both. History has no aggregate freshness flag: render missing samples as gaps. Each independent response has its own evaluation time; unlike the legacy combined response, separately loaded widgets do not promise a shared timestamp.
 
 ### Current metrics
 
-The response includes these top-level fields:
+The legacy combined response includes these top-level fields (independent routes return the subsets above):
 
 | Field | Description |
 |---|---|
@@ -79,7 +92,7 @@ The `history` object contains:
 - `stepSeconds`: spacing between sample positions.
 - `metrics`: `cpuPercent`, `networkReceiveBytesPerSecond`, and `networkTransmitBytesPerSecond`, each containing 60 numbers or nulls aligned with the timestamps.
 
-RAM and disk percentages are current-only. History and current metrics share the evaluation end time in `updatedAt`. Available history depends on Prometheus retention and when collection began. Render null samples as gaps rather than zero or interpolated uptime.
+RAM and disk percentages are current-only. In the legacy combined response, history and current metrics share the evaluation end time in `updatedAt`. Available history depends on Prometheus retention and when collection began. Render null samples as gaps rather than zero or interpolated uptime.
 
 ### Deployments
 
@@ -110,9 +123,9 @@ When deployment data is unavailable, known deployments have `unknown` status and
 
 ## Caching and limits
 
-- Each allowed range has its own **30-second cache**, so alternating ranges cannot evict each other's response.
-- A global limiter allows **2 requests/second with a burst of 5**, including cache hits and invalid requests. Excess requests receive **429** and `Retry-After: 1`.
-- Only **one Prometheus refresh** runs at a time. Uncached requests during a refresh receive **503** immediately; fresh cached responses remain available.
+- Each route/range has its own **30-second cache and refresh slot**: current, services, both history ranges, and both legacy ranges (six slots total). Alternating ranges cannot evict one another. Legacy refreshes do not block independent routes or share their caches.
+- A global limiter allows **2 requests/second with a burst of 6**, including cache hits and invalid requests. The burst was raised from 5 only to allow two simultaneous three-widget loads; sustained throughput is unchanged. Excess requests receive **429** and `Retry-After: 1`.
+- Only **one Prometheus refresh per route/range** runs at a time. Uncached duplicate requests for that slot receive **503** immediately; fresh cached responses remain available. Different slots can refresh concurrently (up to six), with queries within each refresh still sequential. This trades a bounded increase in upstream concurrency for widget and range isolation; host, history, and service queries cannot fail one another's independent responses.
 - Upstream failures and timeouts return **503** without caching the error. Rejected requests and errors use `Cache-Control: no-store`. Retry with a short delay and jitter.
 - A refresh has a 20-second deadline and each upstream request has a 5-second timeout. HTTP header reads time out after 5 seconds, request reads after 10 seconds, writes after 30 seconds, and idle connections after 60 seconds. Headers are limited to 16 KiB plus Go's parser allowance.
 - Query expressions are fixed; clients cannot submit PromQL.
@@ -131,7 +144,7 @@ Keep `.env` restricted with `chmod 600 .env`. The tunnel token is passed through
 
 ```bash
 cd stats-api
-go test -race ./...
+go test -race -count=1 ./...
 go vet ./...
 CGO_ENABLED=0 go build -o /tmp/homelab-stats-api .
 ```

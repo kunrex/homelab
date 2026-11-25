@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"net/url"
 	"strconv"
 	"time"
 )
@@ -17,7 +18,17 @@ func (a *api) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if r.URL.Path != "/api/stats" {
+	// Legacy ranges use slots 0/1, current 2, history ranges 3/4, services 5.
+	slot := 0
+	switch r.URL.Path {
+	case "/api/stats":
+	case "/api/stats/current":
+		slot = 2
+	case "/api/stats/history":
+		slot = 3
+	case "/api/stats/services":
+		slot = 5
+	default:
 		http.NotFound(w, r)
 		return
 	}
@@ -27,15 +38,31 @@ func (a *api) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	span, err := historyRange(r.URL.Query().Get("range"))
-	if err != nil {
-		http.Error(w, err.Error(), 400)
-		return
+	// Keep legacy URL.Query/Get behavior, including ignored unknown parameters.
+	if slot != 0 {
+		params, err := url.ParseQuery(r.URL.RawQuery)
+		if err != nil {
+			http.Error(w, "invalid query", 400)
+			return
+		}
+		for key, values := range params {
+			if slot != 3 || key != "range" || len(values) != 1 {
+				http.Error(w, "unsupported query parameter", 400)
+				return
+			}
+		}
 	}
-
-	slot := 0
-	if span == 12*time.Hour {
-		slot = 1
+	span := time.Hour
+	if slot == 0 || slot == 3 {
+		var err error
+		span, err = historyRange(r.URL.Query().Get("range"))
+		if err != nil {
+			http.Error(w, err.Error(), 400)
+			return
+		}
+		if span == 12*time.Hour {
+			slot++
+		}
 	}
 
 	a.mu.Lock()
@@ -47,18 +74,18 @@ func (a *api) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// dont queue requests behind a slow refresh
-	if a.refreshing {
+	// Don't queue requests behind a slow refresh of this route/range.
+	if a.refreshing[slot] {
 		a.mu.Unlock()
 		w.Header().Set("Retry-After", "1")
 		http.Error(w, "metrics refresh in progress", http.StatusServiceUnavailable)
 		return
 	}
-	a.refreshing = true
+	a.refreshing[slot] = true
 	a.mu.Unlock()
 	defer func() {
 		a.mu.Lock()
-		a.refreshing = false
+		a.refreshing[slot] = false
 		a.mu.Unlock()
 	}()
 
@@ -67,43 +94,54 @@ func (a *api) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	now := time.Now().UTC().Truncate(time.Second)
-	payload := map[string]any{"updatedAt": now, "rateWindow": "5m"}
+	payload := map[string]any{"updatedAt": now}
 	fail := func(err error) {
 		log.Printf("stats query: %v", err)
 		w.Header().Set("Cache-Control", "no-store")
 		http.Error(w, `{"error":"metrics temporarily unavailable"}`, http.StatusServiceUnavailable)
 	}
 
-	metrics := make(map[string]*float64)
-	for name, q := range a.metrics {
-		series, err := a.prom.query_single(ctx, q, now)
+	fresh := true
+	if slot <= 2 {
+		metrics := make(map[string]*float64)
+		for name, q := range a.metrics {
+			series, err := a.prom.query_single(ctx, q, now)
+			if err != nil {
+				fail(err)
+				return
+			}
+			metrics[name] = nil
+			if len(series) > 0 {
+				metrics[name] = number(series[0].Value)
+			}
+		}
+		payload["rateWindow"] = "5m"
+		payload["metrics"] = metrics
+		fresh = allPresent(metrics)
+	}
+
+	if slot <= 1 || slot == 5 {
+		deployments, deploymentFresh, err := a.deployments(ctx, now)
 		if err != nil {
 			fail(err)
 			return
 		}
-		metrics[name] = nil
-		if len(series) > 0 {
-			metrics[name] = number(series[0].Value)
+		payload["deployments"] = deployments
+		payload["deploymentDataFresh"] = deploymentFresh
+		fresh = fresh && deploymentFresh
+	}
+	if slot <= 2 || slot == 5 {
+		payload["fresh"] = fresh
+	}
+
+	if slot <= 1 || slot == 3 || slot == 4 {
+		history, err := a.history(ctx, now, span)
+		if err != nil {
+			fail(err)
+			return
 		}
+		payload["history"] = history
 	}
-
-	deployments, deploymentFresh, err := a.deployments(ctx, now)
-	if err != nil {
-		fail(err)
-		return
-	}
-
-	payload["metrics"] = metrics
-	payload["deployments"] = deployments
-	payload["deploymentDataFresh"] = deploymentFresh
-	payload["fresh"] = allPresent(metrics) && deploymentFresh
-
-	history, err := a.history(ctx, now, span)
-	if err != nil {
-		fail(err)
-		return
-	}
-	payload["history"] = history
 
 	body, err := json.Marshal(payload)
 	if err != nil {

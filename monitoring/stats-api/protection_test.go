@@ -37,8 +37,8 @@ func TestRoutes(t *testing.T) {
 
 func TestTokenBucket(t *testing.T) {
 	now := time.Now()
-	a := &api{tokens: 5, lastToken: now}
-	for i := 0; i < 5; i++ {
+	a := &api{tokens: requestBurst, lastToken: now}
+	for i := 0; i < requestBurst; i++ {
 		if !a.allow(now) {
 			t.Fatal("burst rejected")
 		}
@@ -49,15 +49,15 @@ func TestTokenBucket(t *testing.T) {
 	if !a.allow(now.Add(500 * time.Millisecond)) {
 		t.Fatal("token did not refill at two per second")
 	}
-	// Idle time must never grow the burst beyond five.
+	// Idle time must never grow the burst beyond its configured cap.
 	later := now.Add(time.Hour)
-	for i := 0; i < 5; i++ {
+	for i := 0; i < requestBurst; i++ {
 		if !a.allow(later) {
 			t.Fatal("refilled burst rejected")
 		}
 	}
 	if a.allow(later) {
-		t.Fatal("burst grew beyond five")
+		t.Fatal("burst grew beyond its cap")
 	}
 }
 
@@ -66,14 +66,14 @@ func TestRateLimitIncludesCacheHits(t *testing.T) {
 		t.Error("cached request reached Prometheus")
 	})
 	a.cache[0] = cached{until: time.Now().Add(time.Minute), body: []byte(`{}`)}
-	for i := 0; i < 6; i++ {
+	for i := 0; i < requestBurst+1; i++ {
 		r := httptest.NewRequest("GET", "/api/stats", nil)
 		// Spoofed client headers must not create a fresh limiter.
 		r.Header.Set("CF-Connecting-IP", fmt.Sprintf("192.0.2.%d", i))
 		r.Header.Set("X-Forwarded-For", fmt.Sprintf("192.0.2.%d", i))
 		w := httptest.NewRecorder()
 		a.ServeHTTP(w, r)
-		if i < 5 {
+		if i < requestBurst {
 			if w.Code != 200 {
 				t.Fatal(w.Code)
 			}
@@ -126,7 +126,7 @@ func TestRefreshConcurrency(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("refresh did not complete")
 	}
-	if a.refreshing || calls.Load() != 13 {
+	if a.refreshing[1] || calls.Load() != 13 {
 		t.Fatal("refresh slot not released", calls.Load())
 	}
 }

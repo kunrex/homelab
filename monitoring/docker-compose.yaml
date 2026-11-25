@@ -34,6 +34,7 @@ services:
     command:
       - '--config.file=/etc/prometheus/prometheus.yaml'
       - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=35d'
       - '--web.listen-address=0.0.0.0:9090'
   stats-api:
     build: ./stats-api

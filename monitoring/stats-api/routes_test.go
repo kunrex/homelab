@@ -76,7 +76,7 @@ func TestSimultaneousColdRoutes(t *testing.T) {
 			t.Fatal("refresh did not finish")
 		}
 	}
-	if calls.Load() != 44 { // 13 + 13 + 6 + 3 + 3 + 6
+	if calls.Load() != 47 { // 13 + 13 + 6 + 3 + 3 + 9
 		t.Fatal(calls.Load())
 	}
 	refill(a)
@@ -86,7 +86,7 @@ func TestSimultaneousColdRoutes(t *testing.T) {
 			t.Fatalf("%s: missing independent cache or refresh not released", path)
 		}
 	}
-	if calls.Load() != 44 {
+	if calls.Load() != 47 {
 		t.Fatal("cache missed", calls.Load())
 	}
 }
@@ -99,7 +99,7 @@ func TestIndependentPayloadsAndQueries(t *testing.T) {
 	}{
 		{"/api/stats/current", "current", 6, "updatedAt,rateWindow,fresh,metrics,hardware"},
 		{"/api/stats/history?range=12h", "history", 3, "updatedAt,history"},
-		{"/api/stats/services", "services", 6, "updatedAt,fresh,deploymentDataFresh,deployments"},
+		{"/api/stats/services", "services", 9, "updatedAt,fresh,deploymentDataFresh,deployments"},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			t.Setenv("NAMESPACE_REGEX", "apps|media")
@@ -117,7 +117,7 @@ func TestIndependentPayloadsAndQueries(t *testing.T) {
 						t.Error("unexpected history query", q)
 					}
 				case "services":
-					if r.URL.Path != "/api/v1/query" || strings.Contains(q, "node_") || (strings.Contains(q, "kube_deployment_") && !strings.Contains(q, `namespace=~"apps|media"`)) {
+					if (r.URL.Path != "/api/v1/query" && !strings.Contains(q, "[86399s:1m]")) || strings.Contains(q, "node_") || (strings.Contains(q, "kube_deployment_") && !strings.Contains(q, `namespace=~"apps|media"`)) {
 						t.Error("unexpected services query", q)
 					}
 				}
@@ -189,7 +189,9 @@ func TestFailureIsolation(t *testing.T) {
 			a := mockAPI(t, func(w http.ResponseWriter, r *http.Request) {
 				q := r.URL.Query()
 				kind := "current"
-				if r.URL.Path == "/api/v1/query_range" {
+				if strings.Contains(q.Get("query"), "[86399s:1m]") {
+					kind = "services"
+				} else if r.URL.Path == "/api/v1/query_range" {
 					step, _ := strconv.ParseFloat(q.Get("step"), 64)
 					kind = "history1h"
 					if step > 100 {

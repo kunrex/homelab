@@ -9,7 +9,7 @@ import (
 )
 
 var (
-	matrics = []string{"cpuPercent", "networkReceiveBytesPerSecond", "networkTransmitBytesPerSecond"}
+	metrics = []string{"cpuPercent", "networkReceiveBytesPerSecond", "networkTransmitBytesPerSecond"}
 )
 
 func historyRange(s string) (time.Duration, error) {
@@ -32,7 +32,7 @@ func (a *api) history(ctx context.Context, now time.Time, span time.Duration) (m
 	}
 
 	historyMetrics := make(map[string][]*float64)
-	for _, name := metrics {
+	for _, name := range metrics {
 		series, err := a.prom.query_range(ctx, a.metrics[name], start, now, step)
 		if err != nil {
 			return nil, err

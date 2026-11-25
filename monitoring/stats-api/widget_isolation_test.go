@@ -8,11 +8,13 @@ import (
 )
 
 func TestNewSourceFailureIsolation(t *testing.T) {
-	for _, source := range []string{"node_load1|", "container_memory_working_set_bytes"} {
+	for _, source := range []string{"node_load1|", "container_memory_working_set_bytes", "100 * avg_over_time", "count_over_time(((max by", "count_over_time((max by"} {
 		t.Run(source, func(t *testing.T) {
 			failures := 0
 			a := mockAPI(t, func(w http.ResponseWriter, r *http.Request) {
-				if strings.Contains(r.URL.Query().Get("query"), source) {
+				q := r.URL.Query().Get("query")
+				isDailySource := strings.Contains(source, "over_time")
+				if strings.Contains(q, source) && (!isDailySource || strings.Contains(q, "[86399s:1m]")) {
 					failures++
 					w.WriteHeader(500)
 					return
@@ -20,7 +22,7 @@ func TestNewSourceFailureIsolation(t *testing.T) {
 				fmt.Fprint(w, `{"status":"success","data":{"result":[]}}`)
 			})
 			failedSlot := 2
-			if source == "container_memory_working_set_bytes" {
+			if source != "node_load1|" {
 				failedSlot = 5
 			}
 			for pass := 0; pass < 2; pass++ {

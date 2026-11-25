@@ -45,16 +45,16 @@ All routes are GET-only (other methods return 405 with `Allow: GET`). Prefer the
 |---|---|---|
 | `/api/stats/current` | `updatedAt`, `rateWindow`, `fresh`, `metrics`, `hardware` | 6 instant queries (5 resource + 1 hardware) |
 | `/api/stats/history?range=1h` | `updatedAt`, `history` | 3 CPU/network range queries |
-| `/api/stats/services` | `updatedAt`, `fresh`, `deploymentDataFresh`, `deployments` (with working-set memory) | 6 instant queries (5 deployment/scrape + 1 memory) |
+| `/api/stats/services` | `updatedAt`, `fresh`, `deploymentDataFresh`, `deployments` (with working-set memory and 30 daily availability bars) | 9 queries (5 deployment/scrape + 1 memory instant, 3 daily range) |
 | `/api/stats?range=1h` (legacy) | All combined fields listed below | 13 queries |
 
 History `range` accepts exactly **`1h`** or **`12h`**, defaulting to `1h` when omitted or empty. Other values return 400. New routes reject unknown query parameters, duplicate parameters, and malformed query encoding with 400; current and services accept no query parameters. The legacy route retains its existing permissive parsing: unknown parameters are ignored and the first `range` value is used.
 
-The parameter controls chart history only; deployment availability always covers the last 24 hours. Thirty-day availability bars are deferred. Hardware readings and Deployment memory are **widget-only additions**: the legacy `/api/stats` JSON shape, five resource queries, five deployment queries, three history queries, permissive query parsing, and cached payloads remain unchanged. No CPU core counts, image tags, or restart counts are added.
+The parameter controls chart history only; `availabilityPercent24h` still covers the rolling last 24 hours. Services additionally returns 30 completed UTC calendar days (below). Hardware readings, Deployment memory, and daily bars are **widget-only additions**: the legacy `/api/stats` JSON shape, five resource queries, five deployment queries, three history queries, permissive query parsing, and cached payloads remain unchanged. No CPU core counts, image tags, or restart counts are added.
 
-A cold three-widget load now makes **15 upstream requests** (6 current + 3 history + 6 services), versus 13 for one legacy refresh. Cache hits make no upstream requests.
+A cold three-widget load makes **18 upstream requests** (6 current + 3 history + 9 services), versus 13 for one legacy refresh. Cache hits make no upstream requests. Daily collection uses three fixed queries for all namespace-scoped Deployments together, not per Deployment or per day.
 
-Current `fresh` checks only the five host metrics, not optional hardware collectors; services `fresh` equals `deploymentDataFresh` and does not assert memory coverage or cAdvisor health. Inspect the nullable memory value itself. Legacy `fresh` requires both. History has no aggregate freshness flag: render missing samples as gaps. Each independent response has its own evaluation time; unlike the legacy combined response, separately loaded widgets do not promise a shared timestamp.
+Current `fresh` checks only the five host metrics, not optional hardware collectors; services `fresh` equals `deploymentDataFresh` and does not assert memory coverage, historical daily coverage, or cAdvisor health. Inspect the nullable memory value itself. Legacy `fresh` requires both. History has no aggregate freshness flag: render missing samples as gaps. Each independent response has its own evaluation time; unlike the legacy combined response, separately loaded widgets do not promise a shared timestamp.
 
 ### Current metrics
 
@@ -138,7 +138,7 @@ Each namespace contains a list of deployments:
 }
 ```
 
-Only `/api/stats/services` adds `"memoryWorkingSetBytes": 123456789` (or `null`) to each Deployment row. The legacy row above is unchanged. This is the sum of container **working-set bytes**, not RSS, requests, limits, or a percentage. It includes all observed pods owned through ReplicaSets, including overlapping ReplicaSets during rollouts. StatefulSets, DaemonSets, standalone pods, and external Compose services are excluded; memory never creates additional inventory rows.
+Only `/api/stats/services` adds `"memoryWorkingSetBytes": 123456789` (or `null`) and `"availabilityDays": [...]` to each Deployment row. The legacy row above is unchanged. Daily semantics are documented below; memory semantics follow here. This is the sum of container **working-set bytes**, not RSS, requests, limits, or a percentage. It includes all observed pods owned through ReplicaSets, including overlapping ReplicaSets during rollouts. StatefulSets, DaemonSets, standalone pods, and external Compose services are excluded; memory never creates additional inventory rows.
 
 The single instant memory query in `services.go` uses these steps:
 
@@ -154,6 +154,41 @@ Statuses are `healthy` (all desired replicas available), `degraded` (some availa
 
 Availability is an estimate sampled once per minute over 24 hours, not HTTP uptime. A sample is healthy when all desired replicas are available. Missing observations and scaled-to-zero periods are excluded. `observedSamples24h` indicates coverage, up to 1441 inclusive samples; no observations means null availability. New deployments contribute only their observed lifetime.
 
+### Daily availability (services widget only)
+
+Every visible current Deployment has **30** `availabilityDays` entries, oldest first, even with no historical data. There is no frontend in this repository: these are API bar data only. Only current Deployment inventory from the existing namespace-scoped desired-replica query is enumerated; historical-only/deleted workloads, other workload kinds, and Compose services never add rows. A deleted/recreated Deployment with the same namespace/name shares that name's retained history (there is no UID join).
+
+Example day in a Deployment's `availabilityDays` array:
+
+```json
+{
+  "date": "2026-11-24",
+  "availabilityPercent": 98.5,
+  "activeSamples": 1200,
+  "scaledToZeroSamples": 120,
+  "observedSamples": 1320,
+  "expectedSamples": 1440,
+  "coveragePercent": 91.66666666666667,
+  "partial": true
+}
+```
+
+- `date` identifies a completed **UTC calendar day**, from 00:00 inclusive to next midnight exclusive. Today's incomplete day is omitted. Each bar samples 00:00, 00:01, …, 23:59 UTC: exactly **1440 expected minute positions**, including leap days/year boundaries, with no DST or adjacent-day overlap.
+- This measures **replica readiness, not HTTP uptime**. An active sample requires finite nonnegative desired and available counts with desired > 0. It is healthy (1) if available >= desired, otherwise unhealthy (0). `availabilityPercent` is 100 times the mean of those active observations; its denominator is **`activeSamples`**, not 1440. It is null if there are no active observations or the returned average is missing/nonfinite/invalid. Never infer 100% uptime from a partially observed day.
+- `scaledToZeroSamples` counts finite observed desired == 0 independently of available replicas. These minutes are explicitly observed but **excluded from active availability**; an entirely scaled-to-zero day has null availability, 0 active samples, and 1440 scaled-to-zero samples, not 0% or 100% readiness. Mixed days expose both counts. This direct zero-desired query distinguishes scale-to-zero from missing without requiring extra queries for all desired/active-desired counts.
+- `observedSamples = activeSamples + scaledToZeroSamples`. **Coverage denominator is always `expectedSamples = 1440`**; `coveragePercent = 100 * observedSamples / 1440`. `partial` is true whenever observedSamples < 1440, including entirely unknown days. Coverage measures classifiable minute positions, not raw scrape count or workload lifetime. Missing desired, missing available while active, failed/stale exporters, not-yet-created workloads, and expired retention are unknown positions. No fill, interpolation, or extrapolation is applied. Missing history has null availability, all observed counts/coverage zero, expectedSamples 1440, partial true.
+- Invalid/nonfinite/negative/fractional/out-of-range returned counts contribute no known coverage. Inconsistent active+zero totals above 1440 are discarded for that day, not clamped to complete coverage. A missing/nonfinite average remains null even if independently returned counts report coverage. Current `fresh`/`deploymentDataFresh` are not historical coverage flags, and current scrape failure does not erase retained daily history for still-visible rows.
+
+The three fixed PromQL range queries in `availability.go` evaluate **daily average health, daily count health, and daily count zero desired** at 1-day steps, returning only 30 points per series. Each uses `[86399s:1m]`, evaluated at **23:59 UTC** for that day: the earliest included minute boundary is 00:00, never the previous day's 23:59. This deliberately avoids the 1441-position boundary problem of a `[24h:1m]` subquery evaluated at midnight. Day endpoints use explicit UTC times; no dependence on the caller's timezone or a moving rolling window.
+
+Before aggregation, each desired/available scrape copy is filtered to finite nonnegative values and gated on its own instance's successful kube-state-metrics `up` sample newer than 90 seconds at the historical minute. `max by(namespace,deployment)` deduplicates copies, and all Deployment selectors include the configured namespace regex. Normal Prometheus metric lookback/staleness rules still apply: the 90-second freshness check is on `up`, not each replica metric, and minute sampling is an estimate rather than continuous observation. This stricter daily gate does not alter the legacy rolling 24-hour queries or their inclusive sample count.
+
+#### Retention and query cost
+
+Compose explicitly sets Prometheus **`--storage.tsdb.retention.time=35d`**, beyond the 30 completed-day window (whose earliest minute is almost 31 days old late in the current day). The usual 15-day default is insufficient. **Provision storage headroom for all retained series**, not just Deployments, before recreating Prometheus to apply this flag; then rebuild/recreate stats-api for the API change. For example, on the monitoring host after capacity review: `docker compose up -d prometheus` and `docker compose up -d --build stats-api`. Do not remove the persistent volume. Increasing retention cannot recover already deleted samples; full history needs time to accumulate, and new Deployments still have partial/unknown history. Other retention-size or external storage policies may further limit available data.
+
+A small query count is not a cheap-query guarantee: each services cache miss evaluates roughly **43,200 minute positions per retained Deployment per expression**, with repeated replica/freshness work across the three queries. Responses are compact, but Prometheus CPU/memory and storage reads can be substantial. The existing 30-second services cache/refresh lock avoids duplicate concurrent work within that slot; daily results are not separately cached across refreshes. Every services refresh still recomputes all three sequentially under the **5-second per-request timeout and 20-second total deadline**. A timeout/query error yields an uncached 503 for services only, never fabricated bars or a partial successful response. A small/slow host may require an explicitly designed recording-rule or longer-lived daily-cache phase if measurements show these limits are exceeded; neither is silently introduced here. **Actual disk capacity and live 30-day query performance have not been verified**. Review Prometheus query duration/resource usage after an operator-approved redeploy.
+
 ### Missing data and errors
 
 Missing or nonfinite metrics are null. Failed scrapes or `up` samples older than 90 seconds exclude current observations; this threshold assumes a 30-second scrape interval. `updatedAt` describes query time, not the exact time of the last scrape.
@@ -164,7 +199,7 @@ When deployment data is unavailable, known deployments have `unknown` status and
 
 - Each route/range has its own **30-second cache and refresh slot**: current, services, both history ranges, and both legacy ranges (six slots total). Alternating ranges cannot evict one another. Legacy refreshes do not block independent routes or share their caches.
 - A global limiter allows **2 requests/second with a burst of 6**, including cache hits and invalid requests. The burst was raised from 5 only to allow two simultaneous three-widget loads; sustained throughput is unchanged. Excess requests receive **429** and `Retry-After: 1`.
-- Only **one Prometheus refresh per route/range** runs at a time. Uncached duplicate requests for that slot receive **503** immediately; fresh cached responses remain available. Different slots can refresh concurrently (up to six), with queries within each refresh still sequential. This trades a bounded increase in upstream concurrency for widget and range isolation; host, history, and service queries cannot fail one another's independent responses. Hardware failure affects only the current widget; memory failure affects only the services widget. Neither addition is queried by legacy refreshes. A missing collector returns successful empty/null data, while an upstream HTTP/query error fails the owning route without caching a partial response.
+- Only **one Prometheus refresh per route/range** runs at a time. Uncached duplicate requests for that slot receive **503** immediately; fresh cached responses remain available. Different slots can refresh concurrently (up to six), with queries within each refresh still sequential. This trades a bounded increase in upstream concurrency for widget and range isolation; host, history, and service queries cannot fail one another's independent responses. Hardware failure affects only the current widget; memory or daily-query failure affects only the services widget. None of these additions is queried by legacy refreshes. A missing collector returns successful empty/null data, while an upstream HTTP/query error fails the owning route without caching a partial response.
 - Upstream failures and timeouts return **503** without caching the error. Rejected requests and errors use `Cache-Control: no-store`. Retry with a short delay and jitter.
 - A refresh has a 20-second deadline and each upstream request has a 5-second timeout. HTTP header reads time out after 5 seconds, request reads after 10 seconds, writes after 30 seconds, and idle connections after 60 seconds. Headers are limited to 16 KiB plus Go's parser allowance.
 - Query expressions are fixed; clients cannot submit PromQL.

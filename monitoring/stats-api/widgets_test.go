@@ -174,7 +174,7 @@ func TestWidgetAdditionsCannotPoisonLegacy(t *testing.T) {
 			newCalls, legacyCalls := 0, 0
 			a := mockAPI(t, func(w http.ResponseWriter, r *http.Request) {
 				q := r.URL.Query().Get("query")
-				if strings.Contains(q, "node_load1|") || strings.Contains(q, "container_memory_working_set_bytes") {
+				if strings.Contains(q, "node_load1|") || strings.Contains(q, "container_memory_working_set_bytes") || strings.Contains(q, "[86399s:1m]") {
 					newCalls++
 					if failNew {
 						w.WriteHeader(500)
@@ -200,13 +200,17 @@ func TestWidgetAdditionsCannotPoisonLegacy(t *testing.T) {
 					t.Fatal(path, w.Code, w.Body.String())
 				}
 			}
-			if after := request(a, "/api/stats").Body.String(); after != before || strings.Contains(after, "hardware") || strings.Contains(after, "memoryWorkingSetBytes") || newCalls != 2 || legacyCalls != 23 {
+			wantNew := 5 // hardware, memory, and three daily queries
+			if failNew {
+				wantNew = 2 // Fail before reaching daily queries.
+			}
+			if after := request(a, "/api/stats").Body.String(); after != before || strings.Contains(after, "hardware") || strings.Contains(after, "memoryWorkingSetBytes") || strings.Contains(after, "availabilityDays") || newCalls != wantNew || legacyCalls != 23 {
 				t.Fatal("legacy cache/query contract changed", before, after, newCalls, legacyCalls)
 			}
 			// A cold legacy refresh must not query either new source, even after failures.
 			refill(a)
 			w := request(a, "/api/stats?range=12h")
-			if w.Code != 200 || newCalls != 2 || legacyCalls != 36 {
+			if w.Code != 200 || newCalls != wantNew || legacyCalls != 36 {
 				t.Fatal("new source failure leaked into legacy", w.Code, newCalls, legacyCalls)
 			}
 		})

@@ -142,6 +142,11 @@ func (a *api) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				fail(err)
 				return
 			}
+			daily, err := a.dailyAvailability(ctx, now)
+			if err != nil {
+				fail(err)
+				return
+			}
 			services := make(map[string][]serviceDeployment)
 			for namespace, rows := range deployments {
 				for _, d := range rows {
@@ -149,7 +154,11 @@ func (a *api) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					if deploymentFresh {
 						value = memory[namespace+"/"+d.Name]
 					}
-					services[namespace] = append(services[namespace], serviceDeployment{deployment: d, MemoryWorkingSetBytes: value})
+					bars := daily[namespace+"/"+d.Name]
+					if bars == nil {
+						bars = emptyAvailabilityDays(now)
+					}
+					services[namespace] = append(services[namespace], serviceDeployment{deployment: d, MemoryWorkingSetBytes: value, AvailabilityDays: bars})
 				}
 			}
 			payload["deployments"] = services

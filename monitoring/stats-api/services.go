@@ -18,7 +18,8 @@ type deployment struct {
 // Only the services widget uses this shape; legacy Deployment JSON is unchanged.
 type serviceDeployment struct {
 	deployment
-	MemoryWorkingSetBytes *float64 `json:"memoryWorkingSetBytes"`
+	MemoryWorkingSetBytes *float64          `json:"memoryWorkingSetBytes"`
+	AvailabilityDays      []availabilityDay `json:"availabilityDays"`
 }
 
 func (a *api) deploymentMemory(ctx context.Context, now time.Time) (map[string]*float64, error) {

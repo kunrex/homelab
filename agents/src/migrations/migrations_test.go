@@ -10,7 +10,7 @@ import (
 
 func TestEmbeddedMigration(t *testing.T) {
 	entries, err := files.ReadDir(".")
-	if err != nil || len(entries) != 2 || entries[0].Name() != "00001_create_host_enrollments.sql" || entries[1].Name() != "00002_devices.sql" {
+	if err != nil || len(entries) != 3 || entries[0].Name() != "00001_create_host_enrollments.sql" || entries[1].Name() != "00002_devices.sql" || entries[2].Name() != "00003_client_priorities.sql" {
 		t.Fatalf("unexpected embedded migrations: %v, %v", entries, err)
 	}
 	data, err := files.ReadFile(entries[0].Name())
@@ -29,6 +29,15 @@ func TestEmbeddedMigration(t *testing.T) {
 	for _, fragment := range []string{"-- +goose Up", "RENAME TO devices", "kind TEXT NOT NULL DEFAULT 'host'", "CHECK (kind IN ('host', 'client'))", "capabilities INTEGER NOT NULL DEFAULT 0", "capabilities >= 0 AND (capabilities & 7) = capabilities", "-- +goose Down", "RAISE EXCEPTION", "RENAME TO host_enrollments"} {
 		if !strings.Contains(string(data), fragment) {
 			t.Fatalf("devices migration missing %q", fragment)
+		}
+	}
+	data, err = files.ReadFile(entries[2].Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, fragment := range []string{"id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY", "priority BIGINT NOT NULL UNIQUE CHECK (priority >= 0)", "device_ref UUID NOT NULL REFERENCES devices(id) ON DELETE CASCADE", "row_number() OVER (ORDER BY created_at, id) - 1", "WHERE kind = 'client'", "-- +goose Down", "DROP TABLE client_priorities;"} {
+		if !strings.Contains(string(data), fragment) {
+			t.Fatalf("priority migration missing %q", fragment)
 		}
 	}
 	// Provider construction validates versioned discovery without connecting to a database.

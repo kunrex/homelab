@@ -22,7 +22,7 @@ func TestClientEndpointsIntegration(t *testing.T) {
 	pool := integrationPool(t)
 	ctx := context.Background()
 	store := persistance.NewDeviceStore(pool)
-	handler := routes.New(store, runtime.NewHostRegistry(), runtime.NewClientRegistry())
+	handler := routes.New(store, runtime.NewHostRegistry(), runtime.NewClientRegistry(), "")
 	request := func(h http.Handler, method, path, body, credential string, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -141,7 +141,7 @@ func TestClientEndpointsIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	request(handler, http.MethodPatch, "/clients/capabilities", `{"capabilities":2}`, first, http.StatusOK)
-	restarted := routes.New(persistance.NewDeviceStore(pool), runtime.NewHostRegistry(), runtime.NewClientRegistry())
+	restarted := routes.New(persistance.NewDeviceStore(pool), runtime.NewHostRegistry(), runtime.NewClientRegistry(), "")
 	if current := availability(restarted, first, `{"available":false}`); current.ID == a.ID || current.Available || current.Capabilities != models.CanShowHistory {
 		t.Fatal("restart retained runtime state or lost persistent capabilities")
 	}

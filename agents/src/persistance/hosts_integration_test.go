@@ -72,7 +72,7 @@ func integrationPool(t *testing.T) *pgxpool.Pool {
 	}
 	again.Close()
 	var versions int64
-	if err := pool.QueryRow(ctx, "SELECT count(*) FROM goose_db_version WHERE version_id IN (1, 2) AND is_applied").Scan(&versions); err != nil || versions != 2 {
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM goose_db_version WHERE version_id IN (1, 2, 3) AND is_applied").Scan(&versions); err != nil || versions != 3 {
 		t.Fatal("initial migration was not tracked exactly once")
 	}
 
@@ -82,7 +82,7 @@ func integrationPool(t *testing.T) *pgxpool.Pool {
 func TestHostEndpointsIntegration(t *testing.T) {
 	pool := integrationPool(t)
 	store := persistance.NewDeviceStore(pool)
-	handler := routes.New(store, runtime.NewHostRegistry(), runtime.NewClientRegistry())
+	handler := routes.New(store, runtime.NewHostRegistry(), runtime.NewClientRegistry(), "")
 	request := func(handler http.Handler, path, body, credential string, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
@@ -169,7 +169,7 @@ func TestHostEndpointsIntegration(t *testing.T) {
 		request(handler, "/hosts/activity", "malformed", credential, http.StatusUnauthorized)
 	}
 	// New runtime, same persistent credentials: no re-enrollment and no retained activity/ID.
-	restarted := routes.New(persistance.NewDeviceStore(pool), runtime.NewHostRegistry(), runtime.NewClientRegistry())
+	restarted := routes.New(persistance.NewDeviceStore(pool), runtime.NewHostRegistry(), runtime.NewClientRegistry(), "")
 	if host := activity(restarted, first, `{"active":false}`); host.ID == a.ID || host.Active {
 		t.Fatal("restart retained runtime identity or activity")
 	}

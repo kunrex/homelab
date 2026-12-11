@@ -16,13 +16,14 @@ func TestDatabaseURL() string {
 
 type Config struct {
 	DatabaseURL string
+	AdminToken  string
 }
 
 // Load reads an optional local .env, with process environment values taking precedence.
 func Load() (Config, error) {
 	err := godotenv.Load()
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return Config{}, fmt.Errorf("read .env: %w", err)
+		return Config{}, errors.New("read .env: invalid or unreadable configuration")
 	}
 
 	databaseURL := os.Getenv("DATABASE_URL")
@@ -30,5 +31,5 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("DATABASE_URL is required")
 	}
 
-	return Config{DatabaseURL: databaseURL}, nil
+	return Config{DatabaseURL: databaseURL, AdminToken: os.Getenv("ADMIN_TOKEN")}, nil
 }

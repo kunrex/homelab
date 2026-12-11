@@ -14,7 +14,8 @@
 - `src/auth`: validate opaque Bearer UUIDv4 credentials against Postgres on every authenticated request.
   Enforce the persisted host/client role on every request through shared bearer parsing and hashing.
   No JWTs, expiry, refresh, heartbeats, credential caching, or browser login implementation.
-  Missing/invalid/unknown credentials are 401; database failures are generic 5xx. Never expose internal IDs/hashes or log secrets.
+  Missing/invalid/unknown credentials are 401; database failures are generic 5xx. Never expose internal IDs/hashes
+  in device APIs or log secrets; admin priority APIs deliberately use stable persistent device IDs.
 - Public host IDs are runtime-only UUIDv4s allocated on the first authenticated activity report (even inactive),
   stable across on/off reports within a hub run, and regenerated after restart. Activity is an explicit boolean,
   in memory only, with no automatic expiry. `Session.HostID` uses this public runtime identity.
@@ -30,7 +31,9 @@
 - `src/env`: centralize environment access and optional local `.env` loading here.
   `godotenv.Load()` populates the process environment without overwriting existing values,
   including empty values. Pass typed configuration values
-  to consumers; do not read environment variables elsewhere.
+  to consumers; do not read environment variables elsewhere. Optional `ADMIN_TOKEN` is a separate opaque high-entropy
+  Bearer token, not a UUID device credential. Empty/missing disables admin access (401); never log/expose tokens,
+  including through dotenv parse errors. Admin middleware requires exactly one Authorization header and no body/query fallback.
 - `src/persistance`: keep this spelling. Own all Postgres initialization here.
 - `DATABASE_URL` is required by the config loader; `Init(databaseURL string)` opens and returns a `*pgxpool.Pool`
   using pgx/v5, pings with a five-second timeout, then applies pending migrations before serving. Close on failure;
@@ -40,7 +43,7 @@
   Schema changes belong here, not inline initialization. Migration execution is separate from the ping timeout.
 - `src/controllers`: all HTTP handlers (including health), JSON decoding/validation, status codes, and responses.
 - `src/routes`: Chi wiring only; register controller functions/methods, not handler closures or response helpers.
-- Route registration functions are called by `New(store, hosts, clients)`; put purpose comments above declarations.
+- Route registration functions are called by `New(store, hosts, clients, adminToken)`; put purpose comments above declarations.
 - `RegisterHost` registers only `POST /hosts/register` (201, credential only) and `POST /hosts/activity`
   (Bearer auth, required boolean `active`, 200 with runtime `id`, `name`, `active`). API responses/errors are JSON.
   Do not add list/admin/revoke endpoints or accept caller-supplied host identity.
@@ -48,6 +51,18 @@
   `POST /clients/availability` (client Bearer, required boolean available; 200 id/name/capabilities/available),
   and `PATCH /clients/capabilities` (client Bearer, required bitmap; 200 capabilities only). Do not accept
   caller-supplied identity or kind. Host/client credentials on the other role's endpoints return 401.
+- Migration 3 creates `client_priorities` with exactly `id` (BIGINT identity PK), `priority` (unique nonnegative BIGINT),
+  and `device_ref` (UUID FK devices, cascading delete). Deliberately NO unique constraint on `device_ref`.
+  Backfill only clients ordered by created_at,id. Client enrollment appends exactly once at max(priority)+1 in the
+  same transaction as device insertion; failure rolls back both. Hosts never receive slots. The FK cannot enforce kind;
+  application insertion must. Never modify old migrations.
+- All application priority mutations (enrollment append AND reorder) acquire the same `clientPrioritiesLock` transaction
+  advisory lock before reading slots. Swap only `device_ref` with one UPDATE CASE; never rewrite slot IDs/priorities.
+  Neighbors use less/greater priority ORDER BY LIMIT, tolerating gaps. Boundary moves succeed without changes.
+- `RegisterAdmin` wires GET `/admin/clients` (200 `{clients:[{device_id,name,capabilities,priority}]}`, ascending priority),
+  POST `/admin/clients/{device_id}/push_up` and `/push_down` (204 including boundaries). Admin middleware runs before
+  handlers/DB work. IDs are persistent enrollment UUIDs, never runtime IDs. Invalid UUID=400, absent client/host=404,
+  DB failure=503; errors are generic JSON. Do not expose hashes/credentials or runtime availability in admin lists.
 - `GET /healthz` is liveness only; it must not query Postgres.
 - `src/main.go`: load config, pass its DatabaseURL to Postgres Init, defer pool.Close(),
   construct the concrete shared device store and host/client runtime registries, construct routes, serve on :8080.

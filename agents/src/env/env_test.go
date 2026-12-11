@@ -81,6 +81,51 @@ func TestLoad(t *testing.T) {
 	}
 }
 
+func TestLoadDoesNotExposeMalformedAdminToken(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("DATABASE_URL", "postgres://test/example")
+	t.Setenv("ADMIN_TOKEN", "")
+	const secret = "private-admin-secret"
+	if err := os.WriteFile(".env", []byte("ADMIN_TOKEN=\""+secret+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(); err == nil || strings.Contains(err.Error(), secret) {
+		t.Fatal("malformed configuration must fail without exposing secret values")
+	}
+}
+
+func TestAdminTokenLoad(t *testing.T) {
+	for _, test := range []struct {
+		name, file, process, want string
+		processSet                bool
+	}{
+		{name: "optional"},
+		{name: "dotenv", file: "ADMIN_TOKEN=dotenv-secret\n", want: "dotenv-secret"},
+		{name: "process precedence", file: "ADMIN_TOKEN=dotenv-secret\n", process: "process-secret", processSet: true, want: "process-secret"},
+		{name: "explicit empty disables", file: "ADMIN_TOKEN=dotenv-secret\n", processSet: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Chdir(t.TempDir())
+			t.Setenv("DATABASE_URL", "postgres://test/example")
+			t.Setenv("ADMIN_TOKEN", test.process)
+			if !test.processSet {
+				if err := os.Unsetenv("ADMIN_TOKEN"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if test.file != "" {
+				if err := os.WriteFile(".env", []byte(test.file), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			got, err := Load()
+			if err != nil || got.AdminToken != test.want {
+				t.Fatal("unexpected admin token configuration")
+			}
+		})
+	}
+}
+
 func TestLoadRejectsUnreadableDotenv(t *testing.T) {
 	t.Chdir(t.TempDir())
 	t.Setenv("DATABASE_URL", "postgres://process/example")

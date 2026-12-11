@@ -1,6 +1,6 @@
 # Agent Hub — Go Handoff
 
-Authoritative design incorporating approved host and client enrollment: shared persistent device credentials/roles, persistent client capability replacement, and ephemeral runtime host activity/client availability. These APIs, persistence initialization, and pure notification selection are implemented; session interactions, browser login, delivery, and connection/session-view presence below remain future work. This supersedes earlier persistent-public-ID, JWT, and heartbeat proposals.
+Authoritative design incorporating approved host and client enrollment: shared persistent device credentials/roles, persistent client capability replacement, and ephemeral runtime host activity/client availability. These APIs, persistent client priority slots and token-protected priority administration, persistence initialization, and pure notification selection are implemented; session interactions, browser login, delivery, and connection/session-view presence below remain future work. This supersedes earlier persistent-public-ID, JWT, and heartbeat proposals.
 
 ## 1. Purpose and boundaries
 
@@ -208,7 +208,15 @@ No `NotificationPolicy` type is needed for a single ordered list.
 var notificationOrder []string
 ```
 
-Persist the order, load it at startup, and synchronize access when runtime updates are implemented. Preference changes do not change presence, and presence changes do not rewrite preference.
+Persistent preference is implemented in `client_priorities`; lower priority means higher preference. Client enrollment atomically appends one slot at max(priority)+1 in the same transaction as enrollment. Hosts receive no slots. Reordering swaps only device references between fixed slots; slot IDs and priorities never change. Gaps are supported by nearest lower/greater priority queries. Enrollment and reorder both acquire the same fixed `pg_advisory_xact_lock` before reading slots, serializing mutations across hub processes. Failure rolls back the whole transaction. Preference changes do not change presence, and presence changes do not rewrite preference.
+
+Admin API (implemented):
+
+- Configure optional `ADMIN_TOKEN` through `env.Load()`; local `.env` loads without overriding process values, including explicit empty values. Missing/empty disables admin access (401). Use a separate high-entropy secret, not a device credential; it need not be a UUID. No token logging or token body/query authentication.
+- Exactly one `Authorization: Bearer <ADMIN_TOKEN>` header is required. Scheme is case-insensitive, token comparison is constant-time and exact. No device DB authentication runs for admin. Invalid/missing/duplicate credentials return generic JSON 401 before handlers/DB work.
+- `GET /admin/clients` → `200 {"clients":[{"device_id":"<persistent devices.id>","name":"notch","capabilities":3,"priority":0}]}` in ascending priority order; empty list is `[]`. No credentials, hashes, slot IDs, or runtime availability are exposed.
+- `POST /admin/clients/{device_id}/push_up` and `/push_down` → 204 without a body, including successful top/bottom no-ops. Invalid UUID → 400; unknown device or host → 404; DB failure → generic 503. No request body is required.
+- These routes deliberately use stable persistent device UUIDs, not public runtime IDs. Device APIs continue hiding enrollment IDs. Runtime selection still accepts an explicit runtime-ID order; translating persisted preferences to live runtime identities and delivery integration remains future work.
 
 Keep selection testable by passing the order explicitly:
 
@@ -296,11 +304,21 @@ CREATE TABLE IF NOT EXISTS host_enrollments (
 );
 ```
 
-Migration `00002_devices.sql` renames `host_enrollments` to `devices`, preserving every existing ID, name, hash, and timestamp. It adds `kind TEXT NOT NULL DEFAULT 'host'` constrained to `host`/`client`, plus `capabilities INTEGER NOT NULL DEFAULT 0` constrained to the defined mask (0–7). Hosts must have zero capabilities. Fresh installations apply both migrations sequentially; migration 1 remains unchanged. Down migration 2 refuses while client rows exist rather than silently deleting clients or converting them into hosts; with only hosts it drops the added fields and restores the old table name.
+Migration `00002_devices.sql` renames `host_enrollments` to `devices`, preserving every existing ID, name, hash, and timestamp. It adds `kind TEXT NOT NULL DEFAULT 'host'` constrained to `host`/`client`, plus `capabilities INTEGER NOT NULL DEFAULT 0` constrained to the defined mask (0–7). Hosts must have zero capabilities. Fresh installations apply all migrations sequentially; migrations 1 and 2 remain unchanged. Down migration 2 refuses while client rows exist rather than silently deleting clients or converting them into hosts; with only hosts it drops the added fields and restores the old table name.
 
-`id` is an internal persistent enrollment key, never a public host or client ID. Store only the SHA256 hash of the high-entropy opaque UUIDv4 credential, never the raw secret. No slow password hashing is needed for this generated credential. Initialization closes the pgx pool on failure; `Init` returns `*pgxpool.Pool` on success and the caller defers `pool.Close()`. No revocation metadata or admin/list/revoke endpoints are included in Step 2.
+`id` is a persistent enrollment key, never a public runtime host or client ID; only authenticated admin APIs expose it as `device_id`. Store only the SHA256 hash of the high-entropy opaque UUIDv4 credential, never the raw secret. No slow password hashing is needed for this generated credential. Initialization closes the pgx pool on failure; `Init` returns `*pgxpool.Pool` on success and the caller defers `pool.Close()`. No revocation metadata or revoke endpoints are included.
 
-Client enrollment configuration and capabilities are persisted now in `devices`; availability, session viewing, live connections, and runtime public IDs are not stored there. Notification order remains future persistent configuration.
+Client enrollment configuration and capabilities are persisted now in `devices`; availability, session viewing, live connections, and runtime public IDs are not stored there.
+
+Migration `00003_client_priorities.sql` creates exactly three columns:
+
+```sql
+id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+priority BIGINT NOT NULL UNIQUE CHECK (priority >= 0),
+device_ref UUID NOT NULL REFERENCES devices(id) ON DELETE CASCADE
+```
+
+There is deliberately **no unique constraint on device_ref** (explicit design decision); a nonunique lookup index is included. Only client enrollment inserts slots through the application, exactly once. The FK cannot enforce client kind by itself. Backfill inserts only existing clients with `row_number() OVER (ORDER BY created_at, id) - 1`; no host rows. Down drops the table. Appends and swaps share the transaction advisory lock; swaps use a single UPDATE CASE on the two slot IDs. Deletion cascades slots and may leave gaps; remaining slots are not renumbered.
 
 Persist as reliable interaction is implemented:
 
@@ -323,11 +341,11 @@ IDs identify records; credentials prove entitlement. Never authenticate by hostn
 2. The hub generates a secret UUIDv4 credential and a separate internal persistent enrollment UUID. Only the credential is returned, once.
 3. The device stores the secret and reuses it across reconnects/restarts. PostgreSQL stores its SHA256 hash with the name, internal key, role, and capability bitmap.
 4. Every authenticated request validates a single `Authorization: Bearer <credential>` header, hashes the exact token, and looks up the enrollment and required host/client role in PostgreSQL. There is no authentication cache or cookie fallback.
-5. The authenticated internal identity selects the runtime registry entry. Neither internal keys nor credential hashes are serialized into public responses/errors.
+5. The authenticated internal identity selects the runtime registry entry. Neither enrollment keys nor credential hashes are serialized into device responses/errors; protected admin client lists explicitly expose stable enrollment keys, never hashes.
 
 Missing/malformed/unknown credentials return 401. Database lookup failures return generic 503; enrollment storage failures return generic 500. Domain endpoints return JSON. Names must be nonempty after trimming; malformed JSON and missing/null/non-boolean activity return 400. Duplicate names do not confer ownership or reuse credentials.
 
-No JWTs, signing keys, credential expiry, refresh/renewal, host heartbeats, revocation field, or list/admin/revoke APIs are implemented. There is no credential-recovery endpoint: the host must retain its once-issued secret. Removing an enrollment through database operations invalidates the credential on its next request, but operational administration is outside this API scope.
+No JWTs, signing keys, credential expiry, refresh/renewal, host heartbeats, revocation field, or revoke APIs are implemented. The separate configured admin token authorizes only client priority listing/reordering. There is no credential-recovery endpoint: the host must retain its once-issued secret. Removing an enrollment through database operations invalidates the credential on its next request, but enrollment deletion is outside this API scope.
 
 TLS is required outside explicitly local development. Never put raw secrets in URLs, logs, or frontend JavaScript. Restrict access to the intentionally unauthenticated enrollment endpoint; this minimal contract is not hardened public self-service enrollment.
 
@@ -348,7 +366,7 @@ Agent adapter ← validated responses for its sessions ← hub
 Frontend → registration/presence/receipts/action responses → hub
 Frontend ← session data/semantic deliveries ← hub
 
-Hub → Postgres: internal device identities, roles, credential hashes, client capabilities now; notification order and durable interaction state later
+Hub → Postgres: internal device identities, roles, credential hashes, client capabilities and priority slots now; durable interaction state later
 ```
 
 The hub owns authorization, request-to-session mapping, selection, deduplication, and single-resolution of requests. Agent adapters own integration with agent processes and acknowledge response receipt. Frontends own presence detection and rendering, including response delivery status. Single-resolution at the hub does not promise exactly-once effects in an agent runtime.
@@ -364,7 +382,7 @@ The hub owns authorization, request-to-session mapping, selection, deduplication
 7. A non-notifying web client can view and answer requests.
 8. Responses reach the originating live session, not another session on the same host.
 9. Concurrent responses cannot resolve one request twice; duplicate response IDs do not trigger another hub submission. Cancelled or already answered requests reject late responses.
-10. Restart preserves enrollments/credential hashes but regenerates public host IDs and clears activity. Future persisted order/requests do not resurrect live presence.
+10. Restart preserves enrollments/credential hashes but regenerates public host IDs and clears activity. Persisted order and future persisted requests do not resurrect live presence.
 11. Missing, malformed, and unknown opaque bearer credentials fail with 401. Each authenticated request checks Postgres; database failures return generic 5xx, not 401. Raw credentials and internal enrollment identities/hashes never appear in activity JSON or errors.
 12. Failed notification delivery can try the next eligible destination without mutating preference.
 13. Routing distinguishes selected, suppressed, and unavailable outcomes.

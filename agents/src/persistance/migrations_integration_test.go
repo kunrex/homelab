@@ -41,7 +41,7 @@ func TestLegacyEnrollmentMigrationIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Recreate the previous unversioned schema using the actual Down migration.
-	if _, err := provider.Down(ctx); err != nil {
+	if _, err := provider.DownTo(ctx, 1); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Exec(ctx, "DROP TABLE goose_db_version"); err != nil {
@@ -65,7 +65,7 @@ func TestLegacyEnrollmentMigrationIntegration(t *testing.T) {
 		t.Fatal("migration changed timestamp or hash")
 	}
 	var versions int64
-	if err := db.QueryRow(ctx, "SELECT count(*) FROM goose_db_version WHERE version_id IN (1, 2) AND is_applied").Scan(&versions); err != nil || versions != 2 {
+	if err := db.QueryRow(ctx, "SELECT count(*) FROM goose_db_version WHERE version_id IN (1, 2, 3) AND is_applied").Scan(&versions); err != nil || versions != 3 {
 		t.Fatal("legacy schema migrations were not tracked exactly once")
 	}
 	if err := store.Enroll(ctx, "duplicate hash", models.DeviceHost, 0, hash); err == nil {
@@ -108,6 +108,9 @@ func TestDeviceConstraintsAndRollbackIntegration(t *testing.T) {
 	defer adapter.Close()
 	provider, err := goose.NewProvider(goose.DialectPostgres, adapter, os.DirFS("../migrations"))
 	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.Down(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := provider.Down(ctx); err == nil {

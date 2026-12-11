@@ -27,9 +27,27 @@ type DeviceIdentity struct {
 
 // Enroll creates a separate enrollment even when another device uses the same name.
 func (s *DeviceStore) Enroll(ctx context.Context, name string, kind models.DeviceKind, capabilities models.Capabilities, hash [32]byte) error {
-	_, err := s.pool.Exec(ctx, "INSERT INTO devices (id, name, kind, capabilities, credential_hash) VALUES ($1, $2, $3, $4, $5)", uuid.NewString(), name, kind, capabilities, hash[:])
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	if kind == models.DeviceClient {
+		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock($1)", clientPrioritiesLock); err != nil {
+			return err
+		}
+	}
+	id := uuid.New()
+	if _, err := tx.Exec(ctx, "INSERT INTO devices (id, name, kind, capabilities, credential_hash) VALUES ($1, $2, $3, $4, $5)", id, name, kind, capabilities, hash[:]); err != nil {
+		return err
+	}
+	if kind == models.DeviceClient {
+		if _, err := tx.Exec(ctx, "INSERT INTO client_priorities (priority, device_ref) SELECT COALESCE(MAX(priority), -1) + 1, $1 FROM client_priorities", id); err != nil {
+			return err
+		}
+	}
 
-	return err
+	return tx.Commit(ctx)
 }
 
 // Authenticate returns the internal enrollment identity, not a public runtime ID.

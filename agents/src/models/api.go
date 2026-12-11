@@ -47,6 +47,18 @@ type ClientCapabilitiesResponse struct {
 	Capabilities Capabilities `json:"capabilities"`
 }
 
+// AdminClientResponse uses persistent enrollment identity, not a public runtime ID.
+type AdminClientResponse struct {
+	DeviceID     string       `json:"device_id"`
+	Name         string       `json:"name"`
+	Capabilities Capabilities `json:"capabilities"`
+	Priority     int64        `json:"priority"`
+}
+
+type AdminClientsResponse struct {
+	Clients []AdminClientResponse `json:"clients"`
+}
+
 type ErrorResponse struct {
 	Error string `json:"error"`
 }

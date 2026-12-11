@@ -16,11 +16,11 @@ import (
 
 // HostController handles trusted enrollment and authenticated runtime activity.
 type HostController struct {
-	store *persistance.HostStore
+	store *persistance.DeviceStore
 	hosts *runtime.HostRegistry
 }
 
-func NewHostController(store *persistance.HostStore, hosts *runtime.HostRegistry) *HostController {
+func NewHostController(store *persistance.DeviceStore, hosts *runtime.HostRegistry) *HostController {
 	return &HostController{store: store, hosts: hosts}
 }
 
@@ -33,7 +33,7 @@ func (c *HostController) RegisterHost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	credential := uuid.NewString()
-	if err := c.store.Enroll(r.Context(), strings.TrimSpace(request.Name), auth.HashCredential(credential)); err != nil {
+	if err := c.store.Enroll(r.Context(), strings.TrimSpace(request.Name), models.DeviceHost, 0, auth.HashCredential(credential)); err != nil {
 		writeJSON(w, http.StatusInternalServerError, models.ErrorResponse{Error: "host enrollment unavailable"})
 
 		return

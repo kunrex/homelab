@@ -13,9 +13,9 @@ import (
 	"github.com/kunrex/homelab/agents/src/runtime"
 )
 
-var ErrUnauthorized = errors.New("invalid host credential")
+var ErrUnauthorized = errors.New("invalid device credential")
 
-// HashCredential hashes the exact opaque token, not a public host ID.
+// HashCredential hashes the exact opaque token, not a public runtime ID.
 func HashCredential(credential string) [32]byte {
 	return sha256.Sum256([]byte(credential))
 }
@@ -34,30 +34,59 @@ func BearerCredential(header string) (string, error) {
 	return parts[1], nil
 }
 
-// HostIdentity keeps persistent identity private to authentication and runtime activity.
-type HostIdentity struct {
+// Identity keeps persistent identity private to authentication and runtime reporting.
+type Identity struct {
 	enrollmentID uuid.UUID
 	name         string
+	capabilities models.Capabilities
 }
 
-// AuthenticateHost performs a database lookup on every request; no credential cache is used.
-func AuthenticateHost(ctx context.Context, store *persistance.HostStore, header string) (HostIdentity, error) {
+// AuthenticateHost requires a host enrollment on every request.
+func AuthenticateHost(ctx context.Context, store *persistance.DeviceStore, header string) (Identity, error) {
+	return authenticate(ctx, store, header, models.DeviceHost)
+}
+
+// AuthenticateClient requires a client enrollment on every request.
+func AuthenticateClient(ctx context.Context, store *persistance.DeviceStore, header string) (Identity, error) {
+	return authenticate(ctx, store, header, models.DeviceClient)
+}
+
+// authenticate shares exact-token hashing and lookup without caching credentials.
+func authenticate(ctx context.Context, store *persistance.DeviceStore, header string, kind models.DeviceKind) (Identity, error) {
 	credential, err := BearerCredential(header)
 	if err != nil {
-		return HostIdentity{}, err
+		return Identity{}, err
 	}
-	id, name, err := store.Authenticate(ctx, HashCredential(credential))
+	device, err := store.Authenticate(ctx, HashCredential(credential))
 	if errors.Is(err, pgx.ErrNoRows) {
-		return HostIdentity{}, ErrUnauthorized
+		return Identity{}, ErrUnauthorized
 	}
 	if err != nil {
-		return HostIdentity{}, err
+		return Identity{}, err
+	}
+	if device.Kind != kind {
+		return Identity{}, ErrUnauthorized
 	}
 
-	return HostIdentity{enrollmentID: id, name: name}, nil
+	return Identity{enrollmentID: device.ID, name: device.Name, capabilities: device.Capabilities}, nil
 }
 
 // ReportActivity exposes only the public runtime host, never the enrollment key.
-func (h HostIdentity) ReportActivity(hosts *runtime.HostRegistry, active bool) models.Host {
+func (h Identity) ReportActivity(hosts *runtime.HostRegistry, active bool) models.Host {
 	return hosts.ReportActivity(h.enrollmentID, h.name, active)
+}
+
+// ReportAvailability exposes only the public runtime client and its current capabilities.
+func (c Identity) ReportAvailability(clients *runtime.ClientRegistry, available bool) models.ClientAvailability {
+	return clients.ReportAvailability(c.enrollmentID, c.name, c.capabilities, available)
+}
+
+// ReplaceCapabilities updates only this authenticated client's bitmap, not its availability.
+func (c Identity) ReplaceCapabilities(ctx context.Context, store *persistance.DeviceStore, capabilities models.Capabilities) error {
+	err := store.ReplaceCapabilities(ctx, c.enrollmentID, capabilities)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrUnauthorized
+	}
+
+	return err
 }

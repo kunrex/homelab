@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="artifact-kind" content="markdown">
-<meta name="artifact-generated" content="1796995914968">
+<meta name="artifact-generated" content="1796999765830">
 <meta name="artifact-project" content="/Users/kunalkashyap/Homelab/agents">
 <title>Agent Hub — Go Abstractions for Review</title>
 <style data-base>:root { color-scheme: light dark;
@@ -149,10 +149,10 @@ input[type="checkbox"] { accent-color: var(--accent); margin-right: .4em; }
 <header class="artifact-header">
 <h1>Agent Hub — Go Abstractions for Review</h1>
 <span class="artifact-badge">markdown</span>
-<span class="artifact-meta">2026-12-11 13:31:54</span>
+<span class="artifact-meta">2026-12-11 14:36:05</span>
 </header>
 <h1>Agent Hub — Go Handoff</h1>
-<p>Authoritative design incorporating approved Step 2: opaque host credentials and ephemeral runtime host IDs. Host enrollment/activity, persistence initialization, and pure notification selection are implemented; session interactions and frontend APIs below remain future work. This supersedes earlier persistent-public-host-ID, JWT, and host-heartbeat proposals.</p>
+<p>Authoritative design incorporating approved host and client enrollment: shared persistent device credentials/roles, persistent client capability replacement, and ephemeral runtime host activity/client availability. These APIs, persistence initialization, and pure notification selection are implemented; session interactions, browser login, delivery, and connection/session-view presence below remain future work. This supersedes earlier persistent-public-ID, JWT, and heartbeat proposals.</p>
 <h2>1. Purpose and boundaries</h2>
 <p>A communication layer between a human and agents already running across hosts—not an agent orchestrator.</p>
 <ul>
@@ -266,7 +266,15 @@ input[type="checkbox"] { accent-color: var(--accent); margin-right: .4em; }
 <p>For v1, send response-status updates from the hub back to the submitting frontend: <code>accepted</code> means the hub accepted the answer, <code>delivered</code> means the adapter acknowledged receipt, and <code>failed</code> means delivery failed. Adapter receipt does not prove the agent runtime applied the input. If confirmation is lost, the frontend must not display delivery as confirmed. Crash-safe retries and exactly-once runtime effects are out of scope for v1.</p>
 <p>New prompts, interruption, and resume commands are not modeled yet. Do not assume every adapter supports them.</p>
 <h2>4. Frontend capabilities, clients, and presence</h2>
-<p>Capabilities are a predefined bitmap, replacing the original struct/string-list proposal. Detailed flag semantics will be refined later.</p>
+<p>Capabilities are a predefined bitmap, replacing the original struct/string-list proposal. Detailed flag semantics will be refined later. They describe presentation/delivery support, not authorization. The defined mask is 7 (notify=1, history=2, action=4); application and database validation reject undefined flags. Zero is valid.</p>
+<p>Implemented client endpoints:</p>
+<ul>
+<li><code>POST /clients/register {&quot;name&quot;:&quot;frontend name&quot;,&quot;capabilities&quot;:3}</code> → <code>201 {&quot;credential&quot;:&quot;&lt;secret UUIDv4&gt;&quot;}</code>. Same trusted, unauthenticated enrollment and trimmed nonempty name rules as hosts; duplicate names create separate enrollments. Capabilities must be explicitly present as an integer. The route chooses <code>kind=client</code>; callers cannot supply kind or identity. Return only the credential, once, with <code>Cache-Control: no-store</code>.</li>
+<li><code>POST /clients/availability {&quot;available&quot;:true|false}</code> with client Bearer credential → <code>200 {&quot;id&quot;:&quot;&lt;runtime UUIDv4&gt;&quot;,&quot;name&quot;:&quot;frontend name&quot;,&quot;capabilities&quot;:3,&quot;available&quot;:true|false}</code>. Boolean is required (null/omitted invalid). Allocate the public ID on the first report, even false; retain across toggles within a run, regenerate after restart. Availability is explicit, memory-only, and never expires automatically.</li>
+<li><code>PATCH /clients/capabilities {&quot;capabilities&quot;:4}</code> with client Bearer credential → <code>200 {&quot;capabilities&quot;:4}</code>. Replace the entire persistent bitmap, not OR flags. Zero removes all flags. This changes no credential, enrollment identity, creation time, public runtime ID, or availability, and does not allocate a runtime entry. The next availability report reads the current bitmap through authentication; the registry does not cache capabilities. No registry notification snapshot/list API is implemented.</li>
+</ul>
+<p>Host and client credentials are checked against Postgres on every authenticated request with persisted role enforcement. Cross-role use returns the same 401 as invalid credentials. All bodies use strict defined fields, one JSON value, and a 4 KiB limit. Malformed/missing capability or availability values return 400; database authentication/update failures return generic 503, enrollment failures generic 500.</p>
+<p>The <code>Presence</code> model and connection/view/expiry design below are <strong>future contracts used by pure selection tests</strong>, not fields in the enrollment table or implemented availability endpoints. No expiry, heartbeat, viewing-session, or browser-tab aggregation is implemented.</p>
 <pre><code class="hljs language-go"><span class="hljs-keyword">type</span> Capabilities <span class="hljs-type">uint32</span>
 
 <span class="hljs-keyword">const</span> (
@@ -291,13 +299,13 @@ input[type="checkbox"] { accent-color: var(--accent); margin-right: .4em; }
     ViewingSessionID <span class="hljs-type">string</span>    <span class="hljs-string">`json:&quot;viewing_session_id,omitempty&quot;`</span> <span class="hljs-comment">// actively presenting live updates/questions</span>
     ExpiresAt        time.Time <span class="hljs-string">`json:&quot;expires_at&quot;`</span>
 }</code></pre><ul>
-<li>A client ID identifies a registered frontend, not just a frontend type. Separate installed notch instances have separate IDs. tmux is a host-side agent session environment, not a frontend.</li>
+<li>A public client ID identifies a frontend at runtime, not just a frontend type or its persistent enrollment key. Separate installed notch instances have separate IDs; IDs reset after hub restart. tmux is a host-side agent session environment, not a frontend.</li>
 <li>The hosted website is one registered web frontend. Its browser tabs/connections have distinct temporary connection IDs under that client; opening a tab does not create another notification-order entry. Browser authentication authorizes these connections; a public client ID does not authenticate them.</li>
 <li>Track web presence per connection. A client is available if any unexpired connection is available, and a session is actively viewed if any unexpired, available connection is presenting its live updates/questions. Closing one tab removes only its presence. The routing function below takes these active views separately from aggregated client availability.</li>
 <li><code>CanNotify</code> means eligible for unsolicited notification delivery.</li>
 <li><code>CanShowHistory</code> and <code>CanGiveAction</code> affect presentation/interaction, not notification preference. Fine-grained per-action support is deferred.</li>
 <li>The website may support history and actions without receiving unsolicited notifications.</li>
-<li><code>Available</code> means eligible to reach the human now, not merely transport-connected. Adapters detect local conditions; the hub expires stale reports using server-assigned expiry.</li>
+<li><code>Available</code> means eligible to reach the human now, not merely transport-connected. Adapters detect local conditions. The implemented explicit availability never expires; server-assigned expiry applies only to the future connection-presence design.</li>
 <li>Viewing is scoped to a session. Watching A must not suppress B.</li>
 <li>An ntfy bridge can report usable delivery without claiming that the phone is currently being viewed.</li>
 </ul>
@@ -364,19 +372,16 @@ input[type="checkbox"] { accent-color: var(--accent); margin-right: .4em; }
 }</code></pre><p><code>OpenURL</code> is a conversation navigation hint, not a UI template. It must not contain credentials.</p>
 <p>Delivery, viewing, and answering are different facts. A successful ntfy submission does not mean the human read it. A request being answered is tracked independently of notification receipts.</p>
 <h2>7. Persistence</h2>
-<p>Postgres stores Step 2 enrollments through direct pgx/v5 queries on a <code>*pgxpool.Pool</code>. Connection initialization and SQL queries live under <code>src/persistance</code>; embedded, versioned Goose SQL lives under <code>src/migrations</code>. Startup creates the pool and pings with a five-second timeout, then applies pending migrations before serving (without imposing that ping timeout on migrations). The migration runner receives an open database and does not own connections. Persistence supplies a temporary <code>pgx/v5/stdlib.OpenDBFromPool(pool)</code> database/sql adapter and closes it after migration; closing this adapter does not close the caller-owned pool.</p>
+<p>Postgres stores shared host/client enrollments through the concrete <code>DeviceStore</code> using direct pgx/v5 queries on a <code>*pgxpool.Pool</code>. Connection initialization and SQL queries live under <code>src/persistance</code>; embedded, versioned Goose SQL lives under <code>src/migrations</code>. Startup creates the pool and pings with a five-second timeout, then applies pending migrations before serving (without imposing that ping timeout on migrations). The migration runner receives an open database and does not own connections. Persistence supplies a temporary <code>pgx/v5/stdlib.OpenDBFromPool(pool)</code> database/sql adapter and closes it after migration; closing this adapter does not close the caller-owned pool.</p>
 <p>Migration <code>00001_create_host_enrollments.sql</code> records version 1 and preserves existing unversioned tables via <code>IF NOT EXISTS</code>. It includes Down SQL for rollback, but no rollback endpoint/CLI is provided:</p>
 <pre><code class="hljs language-sql"><span class="hljs-keyword">CREATE TABLE</span> IF <span class="hljs-keyword">NOT</span> <span class="hljs-keyword">EXISTS</span> host_enrollments (
     id UUID <span class="hljs-keyword">PRIMARY KEY</span>,
     name TEXT <span class="hljs-keyword">NOT NULL</span>,
     credential_hash BYTEA <span class="hljs-keyword">NOT NULL</span> <span class="hljs-keyword">UNIQUE</span>,
     created_at TIMESTAMPTZ <span class="hljs-keyword">NOT NULL</span> <span class="hljs-keyword">DEFAULT</span> now()
-);</code></pre><p><code>id</code> is an internal persistent enrollment key, never a public host ID. Store only the SHA256 hash of the high-entropy opaque UUIDv4 credential, never the raw secret. No slow password hashing is needed for this generated credential. Initialization closes the pgx pool on failure; <code>Init</code> returns <code>*pgxpool.Pool</code> on success and the caller defers <code>pool.Close()</code>. No revocation metadata or admin/list/revoke endpoints are included in Step 2.</p>
-<p>Persist as frontend configuration is implemented:</p>
-<ul>
-<li>Frontend clients and capabilities.</li>
-<li>Notification order.</li>
-</ul>
+);</code></pre><p>Migration <code>00002_devices.sql</code> renames <code>host_enrollments</code> to <code>devices</code>, preserving every existing ID, name, hash, and timestamp. It adds <code>kind TEXT NOT NULL DEFAULT &#39;host&#39;</code> constrained to <code>host</code>/<code>client</code>, plus <code>capabilities INTEGER NOT NULL DEFAULT 0</code> constrained to the defined mask (0–7). Hosts must have zero capabilities. Fresh installations apply both migrations sequentially; migration 1 remains unchanged. Down migration 2 refuses while client rows exist rather than silently deleting clients or converting them into hosts; with only hosts it drops the added fields and restores the old table name.</p>
+<p><code>id</code> is an internal persistent enrollment key, never a public host or client ID. Store only the SHA256 hash of the high-entropy opaque UUIDv4 credential, never the raw secret. No slow password hashing is needed for this generated credential. Initialization closes the pgx pool on failure; <code>Init</code> returns <code>*pgxpool.Pool</code> on success and the caller defers <code>pool.Close()</code>. No revocation metadata or admin/list/revoke endpoints are included in Step 2.</p>
+<p>Client enrollment configuration and capabilities are persisted now in <code>devices</code>; availability, session viewing, live connections, and runtime public IDs are not stored there. Notification order remains future persistent configuration.</p>
 <p>Persist as reliable interaction is implemented:</p>
 <ul>
 <li>Sessions and their host ownership, with persistent ownership/rebinding designed separately from ephemeral public <code>Session.HostID</code>.</li>
@@ -384,23 +389,23 @@ input[type="checkbox"] { accent-color: var(--accent); margin-right: .4em; }
 <li>Event/response IDs needed for deduplication.</li>
 <li>Delivery state if retry/fallback must survive restarts.</li>
 </ul>
-<p>Keep runtime host IDs, explicit host activity, live connections, and current attention/presence ephemeral. After restart, hosts have no runtime entry until reporting again; no frontend is considered present until it reconnects/reports. Frontend presence expiry is separate from explicit host activity and is not implemented as host heartbeats.</p>
+<p>Keep runtime host/client IDs, explicit host activity/client availability, live connections, and current attention/presence ephemeral. After restart, devices have no runtime entry until reporting again. Future frontend connection-presence expiry is separate from the implemented explicit activity/availability; neither implemented registry has heartbeat or expiry.</p>
 <p>Persisting requests does not by itself restore a dead agent process; an adapter must reconnect and confirm whether a session can still accept responses.</p>
 <h2>8. Authentication and hardened identity</h2>
-<h3>Host credential contract (approved Step 2)</h3>
+<h3>Shared device credential contract (hosts and clients)</h3>
 <p>IDs identify records; credentials prove entitlement. Never authenticate by hostname, IP, MAC address, or possession of a public runtime ID.</p>
 <ol>
 <li>A device enrolls with a name in the trusted deployment. No enrollment authorization token is required in this approved scope.</li>
 <li>The hub generates a secret UUIDv4 credential and a separate internal persistent enrollment UUID. Only the credential is returned, once.</li>
-<li>The host stores the secret and reuses it across reconnects/restarts. PostgreSQL stores its SHA256 hash with the name and internal key.</li>
-<li>Every activity request validates a single <code>Authorization: Bearer &lt;credential&gt;</code> header, hashes the exact token, and looks up the enrollment in PostgreSQL. There is no authentication cache or cookie fallback.</li>
+<li>The device stores the secret and reuses it across reconnects/restarts. PostgreSQL stores its SHA256 hash with the name, internal key, role, and capability bitmap.</li>
+<li>Every authenticated request validates a single <code>Authorization: Bearer &lt;credential&gt;</code> header, hashes the exact token, and looks up the enrollment and required host/client role in PostgreSQL. There is no authentication cache or cookie fallback.</li>
 <li>The authenticated internal identity selects the runtime registry entry. Neither internal keys nor credential hashes are serialized into public responses/errors.</li>
 </ol>
 <p>Missing/malformed/unknown credentials return 401. Database lookup failures return generic 503; enrollment storage failures return generic 500. Domain endpoints return JSON. Names must be nonempty after trimming; malformed JSON and missing/null/non-boolean activity return 400. Duplicate names do not confer ownership or reuse credentials.</p>
 <p>No JWTs, signing keys, credential expiry, refresh/renewal, host heartbeats, revocation field, or list/admin/revoke APIs are implemented. There is no credential-recovery endpoint: the host must retain its once-issued secret. Removing an enrollment through database operations invalidates the credential on its next request, but operational administration is outside this API scope.</p>
 <p>TLS is required outside explicitly local development. Never put raw secrets in URLs, logs, or frontend JavaScript. Restrict access to the intentionally unauthenticated enrollment endpoint; this minimal contract is not hardened public self-service enrollment.</p>
 <h3>Future frontend/browser authentication</h3>
-<p>Not implemented in Step 2. An agent adapter identity and human login are not interchangeable. A public client ID does not authenticate a frontend. Browser login and client binding need a separate concrete design; host bearer credentials do not authorize browser sessions.</p>
+<p>Client device enrollment/Bearer authentication is implemented above; human browser login and connection binding are not. An agent adapter identity and human login are not interchangeable. A public client ID does not authenticate a frontend. Browser login and client binding need a separate concrete design; host bearer credentials do not authorize browser sessions.</p>
 <p>Retain the future browser security requirements: Secure/HttpOnly cookies with appropriate SameSite if cookies are chosen, CSRF protection for cookie-authenticated mutations, browser WebSocket origin checks, and a defined WebSocket authentication handshake (browser APIs cannot set arbitrary Authorization headers). Long-lived connection authorization must be designed explicitly. Do not infer a JWT, expiry, heartbeat, or refresh implementation from these future requirements.</p>
 <h2>9. Runtime boundaries</h2>
 <p><code>src/controllers</code> owns all HTTP handling, validation, and JSON responses; <code>src/routes</code> only wires controller methods/functions. HTTP bodies are defined in <code>src/models/api.go</code>, separate from domain/communication models and internal enrollment storage records.</p>
@@ -410,7 +415,7 @@ Agent adapter ← validated responses for its sessions ← hub
 Frontend → registration/presence/receipts/action responses → hub
 Frontend ← session data/semantic deliveries ← hub
 
-Hub → Postgres: internal enrollment identities and credential hashes now; frontend configuration and durable interaction state later</code></pre><p>The hub owns authorization, request-to-session mapping, selection, deduplication, and single-resolution of requests. Agent adapters own integration with agent processes and acknowledge response receipt. Frontends own presence detection and rendering, including response delivery status. Single-resolution at the hub does not promise exactly-once effects in an agent runtime.</p>
+Hub → Postgres: internal device identities, roles, credential hashes, client capabilities now; notification order and durable interaction state later</code></pre><p>The hub owns authorization, request-to-session mapping, selection, deduplication, and single-resolution of requests. Agent adapters own integration with agent processes and acknowledge response receipt. Frontends own presence detection and rendering, including response delivery status. Single-resolution at the hub does not promise exactly-once effects in an agent runtime.</p>
 <h2>10. Initial verification goals</h2>
 <ol>
 <li>A host reuses its stored credential across reconnects; runtime ID is stable within a hub run and changes after restart. Duplicate names remain separate enrollments.</li>
@@ -432,16 +437,16 @@ Hub → Postgres: internal enrollment identities and credential hashes now; fron
 </ol>
 <h2>Change summary from the original proposal</h2>
 <ul>
-<li>Implemented name-only trusted enrollment, persistent opaque credentials, and authenticated explicit host activity with ephemeral public IDs.</li>
+<li>Implemented trusted host/client enrollment, shared persistent opaque credentials and role checks, persistent client capability replacement, explicit host activity/client availability, and ephemeral public IDs.</li>
 <li>Clarified that a reply is the human response to an offered action; named it <code>ActionResponse</code> in this handoff.</li>
 <li>Replaced capability fields/string lists with the three predefined bitmap flags.</li>
 <li>Replaced the <code>NotificationPolicy</code> wrapper with a notification-order slice.</li>
 <li>Added Postgres persistence boundaries and restart semantics.</li>
-<li>Replaced JWT access/renewal proposals with UUIDv4 host bearer secrets checked against stored SHA256 hashes on every request. Browser/client authentication remains future design.</li>
+<li>Replaced JWT access/renewal proposals with UUIDv4 host bearer secrets checked against stored SHA256 hashes on every request. Client device Bearer authentication is implemented; browser login remains future design.</li>
 <li>Defined <code>turn_completed</code> as an event with an idle resulting session state.</li>
 <li>Added explicit routing outcomes and a shared web frontend with per-connection presence.</li>
 <li>Added pending/answered/cancelled request lifecycle and frontend response-status feedback; crash-safe retries and exactly-once runtime effects remain outside v1.</li>
-<li>No host expiry, refresh, JWT, or heartbeat implementation. Future browser/client authentication, fine-grained flag semantics, durable session ownership across restart, and further transport reliability remain open.</li>
+<li>No host expiry, refresh, JWT, or heartbeat implementation. Future browser login/connection binding, fine-grained flag semantics, durable session ownership across restart, and further transport reliability remain open.</li>
 </ul>
 
 <footer class="artifact-footer">source: /Users/kunalkashyap/Homelab/agents</footer>

@@ -28,5 +28,5 @@ func run() error {
 	}
 	defer pool.Close()
 
-	return http.ListenAndServe(":8080", routes.New(persistance.NewHostStore(pool), runtime.NewHostRegistry()))
+	return http.ListenAndServe(":8080", routes.New(persistance.NewDeviceStore(pool), runtime.NewHostRegistry(), runtime.NewClientRegistry()))
 }

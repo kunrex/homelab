@@ -72,7 +72,7 @@ func integrationPool(t *testing.T) *pgxpool.Pool {
 	}
 	again.Close()
 	var versions int64
-	if err := pool.QueryRow(ctx, "SELECT count(*) FROM goose_db_version WHERE version_id = 1 AND is_applied").Scan(&versions); err != nil || versions != 1 {
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM goose_db_version WHERE version_id IN (1, 2) AND is_applied").Scan(&versions); err != nil || versions != 2 {
 		t.Fatal("initial migration was not tracked exactly once")
 	}
 
@@ -81,8 +81,8 @@ func integrationPool(t *testing.T) *pgxpool.Pool {
 
 func TestHostEndpointsIntegration(t *testing.T) {
 	pool := integrationPool(t)
-	store := persistance.NewHostStore(pool)
-	handler := routes.New(store, runtime.NewHostRegistry())
+	store := persistance.NewDeviceStore(pool)
+	handler := routes.New(store, runtime.NewHostRegistry(), runtime.NewClientRegistry())
 	request := func(handler http.Handler, path, body, credential string, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
@@ -120,15 +120,18 @@ func TestHostEndpointsIntegration(t *testing.T) {
 	}
 	ctx := context.Background()
 	var count int64
-	if err := pool.QueryRow(ctx, "SELECT count(*) FROM host_enrollments").Scan(&count); err != nil || count != 2 {
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM devices").Scan(&count); err != nil || count != 2 {
 		t.Fatal("duplicate names did not create separate enrollments")
 	}
 	hash := auth.HashCredential(first)
+	if device, err := store.Authenticate(ctx, hash); err != nil || device.Kind != models.DeviceHost || device.Capabilities != 0 {
+		t.Fatal("host enrollment must retain its role and zero capabilities")
+	}
 	var stored struct {
 		CredentialHash []byte
 		Name           string
 	}
-	if err := pool.QueryRow(ctx, "SELECT credential_hash, name FROM host_enrollments WHERE credential_hash = $1", hash[:]).Scan(&stored.CredentialHash, &stored.Name); err != nil || !bytes.Equal(stored.CredentialHash, hash[:]) || bytes.Equal(stored.CredentialHash, []byte(first)) || stored.Name != "laptop" {
+	if err := pool.QueryRow(ctx, "SELECT credential_hash, name FROM devices WHERE credential_hash = $1", hash[:]).Scan(&stored.CredentialHash, &stored.Name); err != nil || !bytes.Equal(stored.CredentialHash, hash[:]) || bytes.Equal(stored.CredentialHash, []byte(first)) || stored.Name != "laptop" {
 		t.Fatal("stored credential is not a SHA256 hash with trimmed name")
 	}
 	activity := func(handler http.Handler, credential, body string) models.HostActivityResponse {
@@ -166,12 +169,12 @@ func TestHostEndpointsIntegration(t *testing.T) {
 		request(handler, "/hosts/activity", "malformed", credential, http.StatusUnauthorized)
 	}
 	// New runtime, same persistent credentials: no re-enrollment and no retained activity/ID.
-	restarted := routes.New(persistance.NewHostStore(pool), runtime.NewHostRegistry())
+	restarted := routes.New(persistance.NewDeviceStore(pool), runtime.NewHostRegistry(), runtime.NewClientRegistry())
 	if host := activity(restarted, first, `{"active":false}`); host.ID == a.ID || host.Active {
 		t.Fatal("restart retained runtime identity or activity")
 	}
 	// Removing a test enrollment immediately invalidates its credential (no auth cache).
-	if _, err := pool.Exec(ctx, "DELETE FROM host_enrollments WHERE credential_hash = $1", hash[:]); err != nil {
+	if _, err := pool.Exec(ctx, "DELETE FROM devices WHERE credential_hash = $1", hash[:]); err != nil {
 		t.Fatal("cannot remove isolated test enrollment")
 	}
 	request(handler, "/hosts/activity", `{"active":true}`, first, http.StatusUnauthorized)

@@ -1,6 +1,6 @@
 # Agent Hub — Go Handoff
 
-Authoritative design incorporating approved Step 2: opaque host credentials and ephemeral runtime host IDs. Host enrollment/activity, persistence initialization, and pure notification selection are implemented; session interactions and frontend APIs below remain future work. This supersedes earlier persistent-public-host-ID, JWT, and host-heartbeat proposals.
+Authoritative design incorporating approved host and client enrollment: shared persistent device credentials/roles, persistent client capability replacement, and ephemeral runtime host activity/client availability. These APIs, persistence initialization, and pure notification selection are implemented; session interactions, browser login, delivery, and connection/session-view presence below remain future work. This supersedes earlier persistent-public-ID, JWT, and heartbeat proposals.
 
 ## 1. Purpose and boundaries
 
@@ -148,7 +148,17 @@ New prompts, interruption, and resume commands are not modeled yet. Do not assum
 
 ## 4. Frontend capabilities, clients, and presence
 
-Capabilities are a predefined bitmap, replacing the original struct/string-list proposal. Detailed flag semantics will be refined later.
+Capabilities are a predefined bitmap, replacing the original struct/string-list proposal. Detailed flag semantics will be refined later. They describe presentation/delivery support, not authorization. The defined mask is 7 (notify=1, history=2, action=4); application and database validation reject undefined flags. Zero is valid.
+
+Implemented client endpoints:
+
+- `POST /clients/register {"name":"frontend name","capabilities":3}` → `201 {"credential":"<secret UUIDv4>"}`. Same trusted, unauthenticated enrollment and trimmed nonempty name rules as hosts; duplicate names create separate enrollments. Capabilities must be explicitly present as an integer. The route chooses `kind=client`; callers cannot supply kind or identity. Return only the credential, once, with `Cache-Control: no-store`.
+- `POST /clients/availability {"available":true|false}` with client Bearer credential → `200 {"id":"<runtime UUIDv4>","name":"frontend name","capabilities":3,"available":true|false}`. Boolean is required (null/omitted invalid). Allocate the public ID on the first report, even false; retain across toggles within a run, regenerate after restart. Availability is explicit, memory-only, and never expires automatically.
+- `PATCH /clients/capabilities {"capabilities":4}` with client Bearer credential → `200 {"capabilities":4}`. Replace the entire persistent bitmap, not OR flags. Zero removes all flags. This changes no credential, enrollment identity, creation time, public runtime ID, or availability, and does not allocate a runtime entry. The next availability report reads the current bitmap through authentication; the registry does not cache capabilities. No registry notification snapshot/list API is implemented.
+
+Host and client credentials are checked against Postgres on every authenticated request with persisted role enforcement. Cross-role use returns the same 401 as invalid credentials. All bodies use strict defined fields, one JSON value, and a 4 KiB limit. Malformed/missing capability or availability values return 400; database authentication/update failures return generic 503, enrollment failures generic 500.
+
+The `Presence` model and connection/view/expiry design below are **future contracts used by pure selection tests**, not fields in the enrollment table or implemented availability endpoints. No expiry, heartbeat, viewing-session, or browser-tab aggregation is implemented.
 
 ```go
 type Capabilities uint32
@@ -177,13 +187,13 @@ type Presence struct {
 }
 ```
 
-- A client ID identifies a registered frontend, not just a frontend type. Separate installed notch instances have separate IDs. tmux is a host-side agent session environment, not a frontend.
+- A public client ID identifies a frontend at runtime, not just a frontend type or its persistent enrollment key. Separate installed notch instances have separate IDs; IDs reset after hub restart. tmux is a host-side agent session environment, not a frontend.
 - The hosted website is one registered web frontend. Its browser tabs/connections have distinct temporary connection IDs under that client; opening a tab does not create another notification-order entry. Browser authentication authorizes these connections; a public client ID does not authenticate them.
 - Track web presence per connection. A client is available if any unexpired connection is available, and a session is actively viewed if any unexpired, available connection is presenting its live updates/questions. Closing one tab removes only its presence. The routing function below takes these active views separately from aggregated client availability.
 - `CanNotify` means eligible for unsolicited notification delivery.
 - `CanShowHistory` and `CanGiveAction` affect presentation/interaction, not notification preference. Fine-grained per-action support is deferred.
 - The website may support history and actions without receiving unsolicited notifications.
-- `Available` means eligible to reach the human now, not merely transport-connected. Adapters detect local conditions; the hub expires stale reports using server-assigned expiry.
+- `Available` means eligible to reach the human now, not merely transport-connected. Adapters detect local conditions. The implemented explicit availability never expires; server-assigned expiry applies only to the future connection-presence design.
 - Viewing is scoped to a session. Watching A must not suppress B.
 - An ntfy bridge can report usable delivery without claiming that the phone is currently being viewed.
 
@@ -273,7 +283,7 @@ Delivery, viewing, and answering are different facts. A successful ntfy submissi
 
 ## 7. Persistence
 
-Postgres stores Step 2 enrollments through direct pgx/v5 queries on a `*pgxpool.Pool`. Connection initialization and SQL queries live under `src/persistance`; embedded, versioned Goose SQL lives under `src/migrations`. Startup creates the pool and pings with a five-second timeout, then applies pending migrations before serving (without imposing that ping timeout on migrations). The migration runner receives an open database and does not own connections. Persistence supplies a temporary `pgx/v5/stdlib.OpenDBFromPool(pool)` database/sql adapter and closes it after migration; closing this adapter does not close the caller-owned pool.
+Postgres stores shared host/client enrollments through the concrete `DeviceStore` using direct pgx/v5 queries on a `*pgxpool.Pool`. Connection initialization and SQL queries live under `src/persistance`; embedded, versioned Goose SQL lives under `src/migrations`. Startup creates the pool and pings with a five-second timeout, then applies pending migrations before serving (without imposing that ping timeout on migrations). The migration runner receives an open database and does not own connections. Persistence supplies a temporary `pgx/v5/stdlib.OpenDBFromPool(pool)` database/sql adapter and closes it after migration; closing this adapter does not close the caller-owned pool.
 
 Migration `00001_create_host_enrollments.sql` records version 1 and preserves existing unversioned tables via `IF NOT EXISTS`. It includes Down SQL for rollback, but no rollback endpoint/CLI is provided:
 
@@ -286,12 +296,11 @@ CREATE TABLE IF NOT EXISTS host_enrollments (
 );
 ```
 
-`id` is an internal persistent enrollment key, never a public host ID. Store only the SHA256 hash of the high-entropy opaque UUIDv4 credential, never the raw secret. No slow password hashing is needed for this generated credential. Initialization closes the pgx pool on failure; `Init` returns `*pgxpool.Pool` on success and the caller defers `pool.Close()`. No revocation metadata or admin/list/revoke endpoints are included in Step 2.
+Migration `00002_devices.sql` renames `host_enrollments` to `devices`, preserving every existing ID, name, hash, and timestamp. It adds `kind TEXT NOT NULL DEFAULT 'host'` constrained to `host`/`client`, plus `capabilities INTEGER NOT NULL DEFAULT 0` constrained to the defined mask (0–7). Hosts must have zero capabilities. Fresh installations apply both migrations sequentially; migration 1 remains unchanged. Down migration 2 refuses while client rows exist rather than silently deleting clients or converting them into hosts; with only hosts it drops the added fields and restores the old table name.
 
-Persist as frontend configuration is implemented:
+`id` is an internal persistent enrollment key, never a public host or client ID. Store only the SHA256 hash of the high-entropy opaque UUIDv4 credential, never the raw secret. No slow password hashing is needed for this generated credential. Initialization closes the pgx pool on failure; `Init` returns `*pgxpool.Pool` on success and the caller defers `pool.Close()`. No revocation metadata or admin/list/revoke endpoints are included in Step 2.
 
-- Frontend clients and capabilities.
-- Notification order.
+Client enrollment configuration and capabilities are persisted now in `devices`; availability, session viewing, live connections, and runtime public IDs are not stored there. Notification order remains future persistent configuration.
 
 Persist as reliable interaction is implemented:
 
@@ -300,20 +309,20 @@ Persist as reliable interaction is implemented:
 - Event/response IDs needed for deduplication.
 - Delivery state if retry/fallback must survive restarts.
 
-Keep runtime host IDs, explicit host activity, live connections, and current attention/presence ephemeral. After restart, hosts have no runtime entry until reporting again; no frontend is considered present until it reconnects/reports. Frontend presence expiry is separate from explicit host activity and is not implemented as host heartbeats.
+Keep runtime host/client IDs, explicit host activity/client availability, live connections, and current attention/presence ephemeral. After restart, devices have no runtime entry until reporting again. Future frontend connection-presence expiry is separate from the implemented explicit activity/availability; neither implemented registry has heartbeat or expiry.
 
 Persisting requests does not by itself restore a dead agent process; an adapter must reconnect and confirm whether a session can still accept responses.
 
 ## 8. Authentication and hardened identity
 
-### Host credential contract (approved Step 2)
+### Shared device credential contract (hosts and clients)
 
 IDs identify records; credentials prove entitlement. Never authenticate by hostname, IP, MAC address, or possession of a public runtime ID.
 
 1. A device enrolls with a name in the trusted deployment. No enrollment authorization token is required in this approved scope.
 2. The hub generates a secret UUIDv4 credential and a separate internal persistent enrollment UUID. Only the credential is returned, once.
-3. The host stores the secret and reuses it across reconnects/restarts. PostgreSQL stores its SHA256 hash with the name and internal key.
-4. Every activity request validates a single `Authorization: Bearer <credential>` header, hashes the exact token, and looks up the enrollment in PostgreSQL. There is no authentication cache or cookie fallback.
+3. The device stores the secret and reuses it across reconnects/restarts. PostgreSQL stores its SHA256 hash with the name, internal key, role, and capability bitmap.
+4. Every authenticated request validates a single `Authorization: Bearer <credential>` header, hashes the exact token, and looks up the enrollment and required host/client role in PostgreSQL. There is no authentication cache or cookie fallback.
 5. The authenticated internal identity selects the runtime registry entry. Neither internal keys nor credential hashes are serialized into public responses/errors.
 
 Missing/malformed/unknown credentials return 401. Database lookup failures return generic 503; enrollment storage failures return generic 500. Domain endpoints return JSON. Names must be nonempty after trimming; malformed JSON and missing/null/non-boolean activity return 400. Duplicate names do not confer ownership or reuse credentials.
@@ -324,7 +333,7 @@ TLS is required outside explicitly local development. Never put raw secrets in U
 
 ### Future frontend/browser authentication
 
-Not implemented in Step 2. An agent adapter identity and human login are not interchangeable. A public client ID does not authenticate a frontend. Browser login and client binding need a separate concrete design; host bearer credentials do not authorize browser sessions.
+Client device enrollment/Bearer authentication is implemented above; human browser login and connection binding are not. An agent adapter identity and human login are not interchangeable. A public client ID does not authenticate a frontend. Browser login and client binding need a separate concrete design; host bearer credentials do not authorize browser sessions.
 
 Retain the future browser security requirements: Secure/HttpOnly cookies with appropriate SameSite if cookies are chosen, CSRF protection for cookie-authenticated mutations, browser WebSocket origin checks, and a defined WebSocket authentication handshake (browser APIs cannot set arbitrary Authorization headers). Long-lived connection authorization must be designed explicitly. Do not infer a JWT, expiry, heartbeat, or refresh implementation from these future requirements.
 
@@ -339,7 +348,7 @@ Agent adapter ← validated responses for its sessions ← hub
 Frontend → registration/presence/receipts/action responses → hub
 Frontend ← session data/semantic deliveries ← hub
 
-Hub → Postgres: internal enrollment identities and credential hashes now; frontend configuration and durable interaction state later
+Hub → Postgres: internal device identities, roles, credential hashes, client capabilities now; notification order and durable interaction state later
 ```
 
 The hub owns authorization, request-to-session mapping, selection, deduplication, and single-resolution of requests. Agent adapters own integration with agent processes and acknowledge response receipt. Frontends own presence detection and rendering, including response delivery status. Single-resolution at the hub does not promise exactly-once effects in an agent runtime.
@@ -365,13 +374,13 @@ The hub owns authorization, request-to-session mapping, selection, deduplication
 
 ## Change summary from the original proposal
 
-- Implemented name-only trusted enrollment, persistent opaque credentials, and authenticated explicit host activity with ephemeral public IDs.
+- Implemented trusted host/client enrollment, shared persistent opaque credentials and role checks, persistent client capability replacement, explicit host activity/client availability, and ephemeral public IDs.
 - Clarified that a reply is the human response to an offered action; named it `ActionResponse` in this handoff.
 - Replaced capability fields/string lists with the three predefined bitmap flags.
 - Replaced the `NotificationPolicy` wrapper with a notification-order slice.
 - Added Postgres persistence boundaries and restart semantics.
-- Replaced JWT access/renewal proposals with UUIDv4 host bearer secrets checked against stored SHA256 hashes on every request. Browser/client authentication remains future design.
+- Replaced JWT access/renewal proposals with UUIDv4 host bearer secrets checked against stored SHA256 hashes on every request. Client device Bearer authentication is implemented; browser login remains future design.
 - Defined `turn_completed` as an event with an idle resulting session state.
 - Added explicit routing outcomes and a shared web frontend with per-connection presence.
 - Added pending/answered/cancelled request lifecycle and frontend response-status feedback; crash-safe retries and exactly-once runtime effects remain outside v1.
-- No host expiry, refresh, JWT, or heartbeat implementation. Future browser/client authentication, fine-grained flag semantics, durable session ownership across restart, and further transport reliability remain open.
+- No host expiry, refresh, JWT, or heartbeat implementation. Future browser login/connection binding, fine-grained flag semantics, durable session ownership across restart, and further transport reliability remain open.

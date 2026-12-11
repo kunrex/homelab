@@ -19,6 +19,34 @@ type HostActivityResponse struct {
 	Active bool   `json:"active"`
 }
 
+type RegisterClientRequest struct {
+	Name         string        `json:"name"`
+	Capabilities *Capabilities `json:"capabilities"`
+}
+
+type RegisterClientResponse struct {
+	Credential string `json:"credential"`
+}
+
+type ClientAvailabilityRequest struct {
+	Available *bool `json:"available"`
+}
+
+type ClientAvailabilityResponse struct {
+	ID           string       `json:"id"`
+	Name         string       `json:"name"`
+	Capabilities Capabilities `json:"capabilities"`
+	Available    bool         `json:"available"`
+}
+
+type ClientCapabilitiesRequest struct {
+	Capabilities *Capabilities `json:"capabilities"`
+}
+
+type ClientCapabilitiesResponse struct {
+	Capabilities Capabilities `json:"capabilities"`
+}
+
 type ErrorResponse struct {
 	Error string `json:"error"`
 }

@@ -8,7 +8,7 @@ import (
 )
 
 // RegisterHost registers trusted-deployment enrollment and authenticated activity reporting.
-func RegisterHost(mux chi.Router, store *persistance.HostStore, hosts *runtime.HostRegistry) {
+func RegisterHost(mux chi.Router, store *persistance.DeviceStore, hosts *runtime.HostRegistry) {
 	controller := controllers.NewHostController(store, hosts)
 	mux.Post("/hosts/register", controller.RegisterHost)
 	mux.Post("/hosts/activity", controller.ReportActivity)

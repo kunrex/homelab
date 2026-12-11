@@ -5,6 +5,13 @@ import (
 	"time"
 )
 
+type DeviceKind string
+
+const (
+	DeviceHost   DeviceKind = "host"
+	DeviceClient DeviceKind = "client"
+)
+
 // Host is a runtime identity, discarded when the hub restarts.
 type Host struct {
 	ID     string `json:"id"`
@@ -85,6 +92,11 @@ const (
 	CanGiveAction
 )
 
+// Valid rejects undefined flags; zero explicitly removes all capabilities.
+func (c Capabilities) Valid() bool {
+	return c & ^(CanNotify|CanShowHistory|CanGiveAction) == 0
+}
+
 func (c Capabilities) Has(flag Capabilities) bool {
 	return c&flag == flag
 }
@@ -93,6 +105,12 @@ type Client struct {
 	ID           string       `json:"id"`
 	Name         string       `json:"name"`
 	Capabilities Capabilities `json:"capabilities"`
+}
+
+// ClientAvailability is an explicit runtime report, not a session view or expiring presence.
+type ClientAvailability struct {
+	Client
+	Available bool
 }
 
 type Presence struct {

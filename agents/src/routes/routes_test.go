@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/kunrex/homelab/agents/src/runtime"
 )
 
 func TestRegisterHealth(t *testing.T) {
@@ -23,7 +24,7 @@ func TestRegisterHealth(t *testing.T) {
 
 func TestRoutes(t *testing.T) {
 	// No database is initialized: healthz is strictly a liveness check.
-	handler := New()
+	handler := New(nil, runtime.NewHostRegistry())
 	for _, tt := range []struct {
 		method string
 		path   string

@@ -5,10 +5,11 @@ import (
 	"time"
 )
 
+// Host is a runtime identity, discarded when the hub restarts.
 type Host struct {
-	ID         string    `json:"id"`
-	Name       string    `json:"name"`
-	LastSeenAt time.Time `json:"last_seen_at"`
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Active bool   `json:"active"`
 }
 
 type AgentState string

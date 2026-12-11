@@ -7,6 +7,7 @@ import (
 	"github.com/kunrex/homelab/agents/src/env"
 	"github.com/kunrex/homelab/agents/src/persistance"
 	"github.com/kunrex/homelab/agents/src/routes"
+	"github.com/kunrex/homelab/agents/src/runtime"
 )
 
 func main() {
@@ -27,5 +28,5 @@ func run() error {
 	}
 	defer pool.Close()
 
-	return http.ListenAndServe(":8080", routes.New())
+	return http.ListenAndServe(":8080", routes.New(persistance.NewHostStore(pool), runtime.NewHostRegistry()))
 }

@@ -6,6 +6,17 @@ import (
 	"testing"
 )
 
+func TestTestDatabaseURL(t *testing.T) {
+	t.Setenv("TEST_DATABASE_URL", "")
+	if TestDatabaseURL() != "" {
+		t.Fatal("empty test URL must not fall back to application config")
+	}
+	t.Setenv("TEST_DATABASE_URL", "postgres://test/example")
+	if TestDatabaseURL() != "postgres://test/example" {
+		t.Fatal("test URL must come from TEST_DATABASE_URL")
+	}
+}
+
 func TestLoad(t *testing.T) {
 	for _, tt := range []struct {
 		name       string

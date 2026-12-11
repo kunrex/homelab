@@ -9,6 +9,11 @@ import (
 	"github.com/joho/godotenv"
 )
 
+// TestDatabaseURL opts integration tests into an explicitly provided database, without loading .env.
+func TestDatabaseURL() string {
+	return os.Getenv("TEST_DATABASE_URL")
+}
+
 type Config struct {
 	DatabaseURL string
 }

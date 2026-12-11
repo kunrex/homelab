@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="artifact-kind" content="markdown">
-<meta name="artifact-generated" content="1796980720921">
+<meta name="artifact-generated" content="1796995914968">
 <meta name="artifact-project" content="/Users/kunalkashyap/Homelab/agents">
 <title>Agent Hub — Go Abstractions for Review</title>
 <style data-base>:root { color-scheme: light dark;
@@ -149,10 +149,10 @@ input[type="checkbox"] { accent-color: var(--accent); margin-right: .4em; }
 <header class="artifact-header">
 <h1>Agent Hub — Go Abstractions for Review</h1>
 <span class="artifact-badge">markdown</span>
-<span class="artifact-meta">2026-12-11 09:18:40</span>
+<span class="artifact-meta">2026-12-11 13:31:54</span>
 </header>
 <h1>Agent Hub — Go Handoff</h1>
-<p>Updated design incorporating the host, capability, persistence, and authentication discussion. <strong>Design only; no application implementation yet.</strong> This supersedes the original Go abstractions proposal.</p>
+<p>Authoritative design incorporating approved Step 2: opaque host credentials and ephemeral runtime host IDs. Host enrollment/activity, persistence initialization, and pure notification selection are implemented; session interactions and frontend APIs below remain future work. This supersedes earlier persistent-public-host-ID, JWT, and host-heartbeat proposals.</p>
 <h2>1. Purpose and boundaries</h2>
 <p>A communication layer between a human and agents already running across hosts—not an agent orchestrator.</p>
 <ul>
@@ -168,15 +168,14 @@ input[type="checkbox"] { accent-color: var(--accent); margin-right: .4em; }
 <pre><code class="hljs language-go"><span class="hljs-keyword">package</span> hub
 
 <span class="hljs-keyword">import</span> (
-    <span class="hljs-string">&quot;context&quot;</span>
     <span class="hljs-string">&quot;encoding/json&quot;</span>
     <span class="hljs-string">&quot;time&quot;</span>
 )
 
 <span class="hljs-keyword">type</span> Host <span class="hljs-keyword">struct</span> {
-    ID         <span class="hljs-type">string</span>    <span class="hljs-string">`json:&quot;id&quot;`</span> <span class="hljs-comment">// hub-assigned</span>
-    Name       <span class="hljs-type">string</span>    <span class="hljs-string">`json:&quot;name&quot;`</span>
-    LastSeenAt time.Time <span class="hljs-string">`json:&quot;last_seen_at&quot;`</span>
+    ID     <span class="hljs-type">string</span> <span class="hljs-string">`json:&quot;id&quot;`</span> <span class="hljs-comment">// UUIDv4, runtime-only</span>
+    Name   <span class="hljs-type">string</span> <span class="hljs-string">`json:&quot;name&quot;`</span>
+    Active <span class="hljs-type">bool</span>   <span class="hljs-string">`json:&quot;active&quot;`</span>
 }
 
 <span class="hljs-keyword">type</span> AgentState <span class="hljs-type">string</span>
@@ -195,11 +194,14 @@ input[type="checkbox"] { accent-color: var(--accent); margin-right: .4em; }
     State     AgentState <span class="hljs-string">`json:&quot;state&quot;`</span>
     Summary   <span class="hljs-type">string</span>     <span class="hljs-string">`json:&quot;summary&quot;`</span>
     UpdatedAt time.Time  <span class="hljs-string">`json:&quot;updated_at&quot;`</span>
-}</code></pre><p>Host identity is separate from sessions: one host can run many sessions. IDs are server-generated and stable; names are labels, not authentication.</p>
-<p>Proposed hub operations, shown as signatures rather than implementations:</p>
-<pre><code class="hljs language-go"><span class="hljs-function"><span class="hljs-keyword">func</span> <span class="hljs-params">(h *Hub)</span></span> RegisterHost(ctx context.Context, name <span class="hljs-type">string</span>) (Host, <span class="hljs-type">error</span>)
-<span class="hljs-function"><span class="hljs-keyword">func</span> <span class="hljs-params">(h *Hub)</span></span> MarkHostActive(ctx context.Context) <span class="hljs-type">error</span></code></pre><p>Registration requires authorized enrollment. Subsequent activity updates derive the host identity from the authenticated context, not a caller-supplied host ID. The server timestamps heartbeats. Active/inactive is derived from heartbeat age rather than a stored boolean.</p>
-<p>A reconnect must reuse the enrolled identity rather than create a new host on every startup. The exact enrollment response/endpoint contract remains to be specified.</p>
+}</code></pre><p>Host identity is separate from sessions: one host can run many sessions. A public host ID is a server-generated UUIDv4, allocated on the first authenticated activity report (including an inactive report). It remains stable across active/inactive reports within one hub run and is regenerated after hub restart. <code>Session.HostID</code> refers to this runtime ID, not the internal enrollment key. Names are labels, not authentication; duplicate names create separate enrollments.</p>
+<p>Implemented endpoints:</p>
+<ul>
+<li><code>POST /hosts/register {&quot;name&quot;:&quot;device name&quot;}</code> → <code>201 {&quot;credential&quot;:&quot;&lt;secret UUIDv4&gt;&quot;}</code>. Name is trimmed and must be nonempty. This is intentionally unauthenticated name-only enrollment for a trusted deployment; restrict network access accordingly. No persistent public host ID is returned. The secret is returned once; the host must store and reuse it, not enroll on every reconnect.</li>
+<li><code>POST /hosts/activity {&quot;active&quot;:true|false}</code> with <code>Authorization: Bearer &lt;credential&gt;</code> → <code>200 {&quot;id&quot;:&quot;&lt;runtime UUIDv4&gt;&quot;,&quot;name&quot;:&quot;device name&quot;,&quot;active&quot;:true|false}</code>. <code>active</code> must be present and boolean; omitted/null is invalid. Identity comes from authentication, never a caller-supplied ID.</li>
+</ul>
+<p>Active/inactive is explicit and held only in a concurrency-safe in-memory registry keyed by internal enrollment identity. No host heartbeats, TTL, automatic expiry, or inferred inactivity. A crashed/disconnected host can remain active until it explicitly reports inactive or the hub restarts. Host activity does not represent a live connection.</p>
+<p><strong>tmux is the agent session environment attached to a host, not a frontend client or notification destination.</strong> No tmux client implementation is planned here.</p>
 <p><strong>Host liveness is not human presence.</strong> A Mac may be running agents while locked or unattended.</p>
 <p>A completed agent turn emits a <code>turn_completed</code> event and leaves the session <code>idle</code>. It does not mean the session ended or can no longer accept interaction.</p>
 <h2>3. Requests, actions, and responses</h2>
@@ -289,7 +291,7 @@ input[type="checkbox"] { accent-color: var(--accent); margin-right: .4em; }
     ViewingSessionID <span class="hljs-type">string</span>    <span class="hljs-string">`json:&quot;viewing_session_id,omitempty&quot;`</span> <span class="hljs-comment">// actively presenting live updates/questions</span>
     ExpiresAt        time.Time <span class="hljs-string">`json:&quot;expires_at&quot;`</span>
 }</code></pre><ul>
-<li>A client ID identifies a registered frontend, not just a frontend type. Separate installed tmux/notch instances have separate IDs.</li>
+<li>A client ID identifies a registered frontend, not just a frontend type. Separate installed notch instances have separate IDs. tmux is a host-side agent session environment, not a frontend.</li>
 <li>The hosted website is one registered web frontend. Its browser tabs/connections have distinct temporary connection IDs under that client; opening a tab does not create another notification-order entry. Browser authentication authorizes these connections; a public client ID does not authenticate them.</li>
 <li>Track web presence per connection. A client is available if any unexpired connection is available, and a session is actively viewed if any unexpired, available connection is presenting its live updates/questions. Closing one tab removes only its presence. The routing function below takes these active views separately from aggregated client availability.</li>
 <li><code>CanNotify</code> means eligible for unsolicited notification delivery.</li>
@@ -362,86 +364,66 @@ input[type="checkbox"] { accent-color: var(--accent); margin-right: .4em; }
 }</code></pre><p><code>OpenURL</code> is a conversation navigation hint, not a UI template. It must not contain credentials.</p>
 <p>Delivery, viewing, and answering are different facts. A successful ntfy submission does not mean the human read it. A request being answered is tracked independently of notification receipts.</p>
 <h2>7. Persistence</h2>
-<p>Postgres is the proposed database. Keep domain structs separate from credential-storage records; no ORM choice or full SQL schema is prescribed yet.</p>
-<p>Persist initially:</p>
+<p>Postgres stores Step 2 enrollments through direct pgx/v5 queries on a <code>*pgxpool.Pool</code>. Connection initialization and SQL queries live under <code>src/persistance</code>; embedded, versioned Goose SQL lives under <code>src/migrations</code>. Startup creates the pool and pings with a five-second timeout, then applies pending migrations before serving (without imposing that ping timeout on migrations). The migration runner receives an open database and does not own connections. Persistence supplies a temporary <code>pgx/v5/stdlib.OpenDBFromPool(pool)</code> database/sql adapter and closes it after migration; closing this adapter does not close the caller-owned pool.</p>
+<p>Migration <code>00001_create_host_enrollments.sql</code> records version 1 and preserves existing unversioned tables via <code>IF NOT EXISTS</code>. It includes Down SQL for rollback, but no rollback endpoint/CLI is provided:</p>
+<pre><code class="hljs language-sql"><span class="hljs-keyword">CREATE TABLE</span> IF <span class="hljs-keyword">NOT</span> <span class="hljs-keyword">EXISTS</span> host_enrollments (
+    id UUID <span class="hljs-keyword">PRIMARY KEY</span>,
+    name TEXT <span class="hljs-keyword">NOT NULL</span>,
+    credential_hash BYTEA <span class="hljs-keyword">NOT NULL</span> <span class="hljs-keyword">UNIQUE</span>,
+    created_at TIMESTAMPTZ <span class="hljs-keyword">NOT NULL</span> <span class="hljs-keyword">DEFAULT</span> now()
+);</code></pre><p><code>id</code> is an internal persistent enrollment key, never a public host ID. Store only the SHA256 hash of the high-entropy opaque UUIDv4 credential, never the raw secret. No slow password hashing is needed for this generated credential. Initialization closes the pgx pool on failure; <code>Init</code> returns <code>*pgxpool.Pool</code> on success and the caller defers <code>pool.Close()</code>. No revocation metadata or admin/list/revoke endpoints are included in Step 2.</p>
+<p>Persist as frontend configuration is implemented:</p>
 <ul>
-<li>Hosts and credential bindings.</li>
 <li>Frontend clients and capabilities.</li>
 <li>Notification order.</li>
-<li>Credential issuance/revocation metadata.</li>
 </ul>
 <p>Persist as reliable interaction is implemented:</p>
 <ul>
-<li>Sessions and their host ownership.</li>
+<li>Sessions and their host ownership, with persistent ownership/rebinding designed separately from ephemeral public <code>Session.HostID</code>.</li>
 <li>Outstanding requests and resolution state.</li>
 <li>Event/response IDs needed for deduplication.</li>
 <li>Delivery state if retry/fallback must survive restarts.</li>
 </ul>
-<p>Keep live connections and current attention/presence ephemeral initially. Stored <code>LastSeenAt</code> may remain useful, but after a restart no client is considered currently present until it reconnects/reports. Heartbeat history is not a live connection.</p>
+<p>Keep runtime host IDs, explicit host activity, live connections, and current attention/presence ephemeral. After restart, hosts have no runtime entry until reporting again; no frontend is considered present until it reconnects/reports. Frontend presence expiry is separate from explicit host activity and is not implemented as host heartbeats.</p>
 <p>Persisting requests does not by itself restore a dead agent process; an adapter must reconnect and confirm whether a session can still accept responses.</p>
 <h2>8. Authentication and hardened identity</h2>
-<h3>Identity versus proof</h3>
-<p>IDs identify records. Credentials prove entitlement to those identities. Never authenticate a host/client by hostname, IP, MAC address, or possession of its public ID.</p>
-<p>Controlled enrollment establishes identity:</p>
+<h3>Host credential contract (approved Step 2)</h3>
+<p>IDs identify records; credentials prove entitlement. Never authenticate by hostname, IP, MAC address, or possession of a public runtime ID.</p>
 <ol>
-<li>An authorized user permits enrollment, proposed via a short-lived single-use enrollment token.</li>
-<li>The hub assigns an ID and issues authentication material.</li>
-<li>Installed adapters retain their identity/authentication material across reconnects.</li>
-<li>Credentials can be revoked independently.</li>
+<li>A device enrolls with a name in the trusted deployment. No enrollment authorization token is required in this approved scope.</li>
+<li>The hub generates a secret UUIDv4 credential and a separate internal persistent enrollment UUID. Only the credential is returned, once.</li>
+<li>The host stores the secret and reuses it across reconnects/restarts. PostgreSQL stores its SHA256 hash with the name and internal key.</li>
+<li>Every activity request validates a single <code>Authorization: Bearer &lt;credential&gt;</code> header, hashes the exact token, and looks up the enrollment in PostgreSQL. There is no authentication cache or cookie fallback.</li>
+<li>The authenticated internal identity selects the runtime registry entry. Neither internal keys nor credential hashes are serialized into public responses/errors.</li>
 </ol>
-<p>The exact enrollment/token-renewal API remains open.</p>
-<h3>JWT decision</h3>
-<p>Use signed JWTs as a pragmatic, familiar authentication mechanism for v1, not to achieve stateless authentication. Credential revocation remains database-backed. JWTs are accepted through either:</p>
-<pre><code class="hljs language-http"><span class="hljs-attribute">Authorization</span><span class="hljs-punctuation">: </span>Bearer &lt;jwt&gt;</code></pre><p>or a browser cookie:</p>
-<pre><code class="hljs language-http"><span class="hljs-attribute">Cookie</span><span class="hljs-punctuation">: </span>session=&lt;jwt&gt;</code></pre><p>Adapters use bearer headers. Browser login sets a Secure, HttpOnly cookie with an appropriate SameSite setting; do not embed permanent adapter tokens in frontend JavaScript.</p>
-<p>Suggested claims:</p>
-<pre><code class="hljs language-json"><span class="hljs-punctuation">{</span>
-  <span class="hljs-attr">&quot;iss&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;agent-hub&quot;</span><span class="hljs-punctuation">,</span>
-  <span class="hljs-attr">&quot;aud&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;agent-hub&quot;</span><span class="hljs-punctuation">,</span>
-  <span class="hljs-attr">&quot;sub&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;credential-uuid&quot;</span><span class="hljs-punctuation">,</span>
-  <span class="hljs-attr">&quot;iat&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">1770000000</span><span class="hljs-punctuation">,</span>
-  <span class="hljs-attr">&quot;exp&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">1770003600</span>
-<span class="hljs-punctuation">}</span></code></pre><p><code>sub</code> references a database credential record that binds authentication to a host, client, or browser login. IDs and times here are illustrative. Capabilities and notification preferences remain server-side because they can change independently of tokens.</p>
-<p>The previous opaque-token/secret-hash proposal is superseded for access authentication by JWTs. Do not mechanically retain a <code>SecretHash</code> field unless we introduce a separate long-lived enrollment/refresh secret. JWT verification uses signing keys; the database record supplies identity binding and revocation.</p>
-<h3>Validation and authorization</h3>
-<ul>
-<li>Validate signature, a fixed allowed algorithm, issuer, audience, and expiration.</li>
-<li>Check that the credential record is active for immediate revocation; validation is deliberately database-backed, not purely stateless.</li>
-<li>Credential binding must be unambiguous. Exact browser-login/client association schema remains to be designed; an adapter identity and a human login are not interchangeable.</li>
-<li>Derive the acting identity from authentication. Hosts may update only their own sessions; clients may report presence only for their authorized identity.</li>
-<li>If an Authorization header is present, authenticate it. An invalid header must not silently fall back to cookies.</li>
-<li>Protect cookie-authenticated mutations against CSRF. Validate browser WebSocket origins as well.</li>
-<li>TLS is required outside explicitly local development. Do not put JWTs in URLs or logs.</li>
-<li>WebSocket authentication must follow a defined handshake; browser WebSocket APIs cannot simply set arbitrary Authorization headers. Same-origin cookies are suitable for the browser case. Long-lived connections must honor expiry/revocation, not just authenticate once forever.</li>
-</ul>
-<h3>Still open: renewal</h3>
-<p>Unattended adapters need a way to continue authenticating after JWT expiry. Options discussed:</p>
-<ul>
-<li>A long-lived, revocable enrollment/refresh secret that obtains short-lived JWTs.</li>
-<li>Longer-lived JWTs with database-backed revocation initially.</li>
-</ul>
-<p>No final choice or TTL has been made. Browser login, renewal, signing-key storage/rotation, and credential database schema require a concrete implementation design.</p>
+<p>Missing/malformed/unknown credentials return 401. Database lookup failures return generic 503; enrollment storage failures return generic 500. Domain endpoints return JSON. Names must be nonempty after trimming; malformed JSON and missing/null/non-boolean activity return 400. Duplicate names do not confer ownership or reuse credentials.</p>
+<p>No JWTs, signing keys, credential expiry, refresh/renewal, host heartbeats, revocation field, or list/admin/revoke APIs are implemented. There is no credential-recovery endpoint: the host must retain its once-issued secret. Removing an enrollment through database operations invalidates the credential on its next request, but operational administration is outside this API scope.</p>
+<p>TLS is required outside explicitly local development. Never put raw secrets in URLs, logs, or frontend JavaScript. Restrict access to the intentionally unauthenticated enrollment endpoint; this minimal contract is not hardened public self-service enrollment.</p>
+<h3>Future frontend/browser authentication</h3>
+<p>Not implemented in Step 2. An agent adapter identity and human login are not interchangeable. A public client ID does not authenticate a frontend. Browser login and client binding need a separate concrete design; host bearer credentials do not authorize browser sessions.</p>
+<p>Retain the future browser security requirements: Secure/HttpOnly cookies with appropriate SameSite if cookies are chosen, CSRF protection for cookie-authenticated mutations, browser WebSocket origin checks, and a defined WebSocket authentication handshake (browser APIs cannot set arbitrary Authorization headers). Long-lived connection authorization must be designed explicitly. Do not infer a JWT, expiry, heartbeat, or refresh implementation from these future requirements.</p>
 <h2>9. Runtime boundaries</h2>
+<p><code>src/controllers</code> owns all HTTP handling, validation, and JSON responses; <code>src/routes</code> only wires controller methods/functions. HTTP bodies are defined in <code>src/models/api.go</code>, separate from domain/communication models and internal enrollment storage records.</p>
 <pre><code class="hljs language-text">Agent adapter → authenticated session updates/events/requests → hub
 Agent adapter ← validated responses for its sessions ← hub
 
 Frontend → registration/presence/receipts/action responses → hub
 Frontend ← session data/semantic deliveries ← hub
 
-Hub → Postgres: identities, credentials, configuration, durable interaction state</code></pre><p>The hub owns authorization, request-to-session mapping, selection, deduplication, and single-resolution of requests. Agent adapters own integration with agent processes and acknowledge response receipt. Frontends own presence detection and rendering, including response delivery status. Single-resolution at the hub does not promise exactly-once effects in an agent runtime.</p>
+Hub → Postgres: internal enrollment identities and credential hashes now; frontend configuration and durable interaction state later</code></pre><p>The hub owns authorization, request-to-session mapping, selection, deduplication, and single-resolution of requests. Agent adapters own integration with agent processes and acknowledge response receipt. Frontends own presence detection and rendering, including response delivery status. Single-resolution at the hub does not promise exactly-once effects in an agent runtime.</p>
 <h2>10. Initial verification goals</h2>
 <ol>
-<li>One host can own multiple sessions and reconnect without duplicating its identity.</li>
-<li>A host cannot heartbeat/update another host or its sessions.</li>
+<li>A host reuses its stored credential across reconnects; runtime ID is stable within a hub run and changes after restart. Duplicate names remain separate enrollments.</li>
+<li>A host cannot report activity as another host; future session ownership must also derive from authentication.</li>
 <li>Viewing session A suppresses A&#39;s redundant notifications, not B&#39;s.</li>
-<li>Unavailable tmux falls through to notch; unavailable/expired notch falls through to ntfy.</li>
+<li>Unavailable/expired notch falls through to ntfy; tmux is not a frontend destination.</li>
 <li>Reordering preference changes selection without changing presence.</li>
 <li>A notification-only client can receive a question it cannot answer.</li>
 <li>A non-notifying web client can view and answer requests.</li>
 <li>Responses reach the originating live session, not another session on the same host.</li>
 <li>Concurrent responses cannot resolve one request twice; duplicate response IDs do not trigger another hub submission. Cancelled or already answered requests reject late responses.</li>
-<li>Restart preserves registered identities/order/requests but does not resurrect live presence.</li>
-<li>Revoked/expired/wrong-audience JWTs fail; invalid bearer headers never fall back to cookies.</li>
+<li>Restart preserves enrollments/credential hashes but regenerates public host IDs and clears activity. Future persisted order/requests do not resurrect live presence.</li>
+<li>Missing, malformed, and unknown opaque bearer credentials fail with 401. Each authenticated request checks Postgres; database failures return generic 5xx, not 401. Raw credentials and internal enrollment identities/hashes never appear in activity JSON or errors.</li>
 <li>Failed notification delivery can try the next eligible destination without mutating preference.</li>
 <li>Routing distinguishes selected, suppressed, and unavailable outcomes.</li>
 <li>Two web tabs can report presence independently; closing one does not clear the other&#39;s active view, and neither creates a new preference entry.</li>
@@ -450,16 +432,16 @@ Hub → Postgres: identities, credentials, configuration, durable interaction st
 </ol>
 <h2>Change summary from the original proposal</h2>
 <ul>
-<li>Added server-assigned <code>Host</code> identity, enrollment, and authenticated heartbeats.</li>
+<li>Implemented name-only trusted enrollment, persistent opaque credentials, and authenticated explicit host activity with ephemeral public IDs.</li>
 <li>Clarified that a reply is the human response to an offered action; named it <code>ActionResponse</code> in this handoff.</li>
 <li>Replaced capability fields/string lists with the three predefined bitmap flags.</li>
 <li>Replaced the <code>NotificationPolicy</code> wrapper with a notification-order slice.</li>
 <li>Added Postgres persistence boundaries and restart semantics.</li>
-<li>Selected JWT access authentication through bearer headers or browser cookies, with persistent credential bindings and revocation checks.</li>
+<li>Replaced JWT access/renewal proposals with UUIDv4 host bearer secrets checked against stored SHA256 hashes on every request. Browser/client authentication remains future design.</li>
 <li>Defined <code>turn_completed</code> as an event with an idle resulting session state.</li>
 <li>Added explicit routing outcomes and a shared web frontend with per-connection presence.</li>
 <li>Added pending/answered/cancelled request lifecycle and frontend response-status feedback; crash-safe retries and exactly-once runtime effects remain outside v1.</li>
-<li>Kept token renewal, exact schema, flag semantics, and further transport reliability as explicit unresolved details.</li>
+<li>No host expiry, refresh, JWT, or heartbeat implementation. Future browser/client authentication, fine-grained flag semantics, durable session ownership across restart, and further transport reliability remain open.</li>
 </ul>
 
 <footer class="artifact-footer">source: /Users/kunalkashyap/Homelab/agents</footer>

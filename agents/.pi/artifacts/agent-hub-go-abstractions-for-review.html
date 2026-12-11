@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="artifact-kind" content="markdown">
+<meta name="artifact-generated" content="1796980720921">
+<meta name="artifact-project" content="/Users/kunalkashyap/Homelab/agents">
+<title>Agent Hub — Go Abstractions for Review</title>
+<style data-base>:root { color-scheme: light dark;
+  --bg: #ffffff;
+  --fg: #1c1c1a;
+  --muted: #6b6862;
+  --border: #e7e5e0;
+  --code-bg: #f7f6f4;
+  --accent: #b95730;
+  --add-bg: #e9f7ee;
+  --add-word-bg: #c8ecd3;
+  --add-fg: #1a7f37;
+  --del-bg: #feeff1;
+  --del-word-bg: #f8d2d7;
+  --del-fg: #c93c4c;
+  --hl-comment: #6e7781;
+  --hl-keyword: #cf222e;
+  --hl-string: #0a3069;
+  --hl-number: #0550ae;
+  --hl-title: #8250df;
+  --hl-type: #953800;
+  --hl-attr: #0550ae;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #171614;
+  --fg: #e6e3de;
+  --muted: #94918a;
+  --border: #2e2d29;
+  --code-bg: #201f1c;
+  --accent: #d67858;
+  --add-bg: #1d2a20;
+  --add-word-bg: #2b4232;
+  --add-fg: #85c793;
+  --del-bg: #2e1c1e;
+  --del-word-bg: #4a292c;
+  --del-fg: #e28a91;
+  --hl-comment: #8b949e;
+  --hl-keyword: #ff7b72;
+  --hl-string: #a5d6ff;
+  --hl-number: #79c0ff;
+  --hl-title: #d2a8ff;
+  --hl-type: #ffa657;
+  --hl-attr: #79c0ff;
+} }
+
+* { box-sizing: border-box; }
+html { font-size: 15px; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+article { max-width: 860px; margin: 0 auto; padding: 2.75rem 1.5rem 4rem; }
+h1, h2, h3, h4 { line-height: 1.3; letter-spacing: -0.01em; color: var(--fg); }
+h1 { font-size: 1.45rem; font-weight: 650; margin: 0 0 1rem; }
+h2 { font-size: 1.15rem; font-weight: 650; margin: 2.2em 0 .7em; padding-bottom: .35em; border-bottom: 1px solid var(--border); }
+h3 { font-size: 1rem; font-weight: 600; margin: 1.8em 0 .5em; }
+h4 { font-size: .9rem; font-weight: 600; margin: 1.5em 0 .4em; }
+p { margin: .8em 0; }
+a { color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent); text-underline-offset: 2px; }
+a:hover { text-decoration-color: var(--accent); }
+strong { font-weight: 600; }
+ul, ol { margin: .8em 0; padding-left: 1.5em; }
+li { margin: .3em 0; }
+li > ul, li > ol { margin: .2em 0; }
+hr { border: none; border-top: 1px solid var(--border); margin: 2.5em 0; }
+img, svg, video { max-width: 100%; }
+::selection { background: color-mix(in srgb, var(--accent) 25%, transparent); }
+
+blockquote {
+  margin: 1.2em 0;
+  padding: .1em 1.1em;
+  border-left: 3px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  color: var(--muted);
+}
+blockquote > :first-child { margin-top: .4em; }
+blockquote > :last-child { margin-bottom: .4em; }
+
+table { border-collapse: collapse; width: 100%; margin: 1.2em 0; font-size: .9rem; }
+th {
+  text-align: left; font-weight: 600; font-size: .74rem;
+  text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+  padding: .5em .75em; border-bottom: 1px solid var(--border);
+}
+td { padding: .55em .75em; border-bottom: 1px solid var(--border); vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+
+code, kbd, samp { font-family: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, "Liberation Mono", monospace; }
+code { font-size: .85em; background: var(--code-bg); padding: .15em .4em; border-radius: 4px; }
+pre {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1em 1.2em;
+  overflow-x: auto;
+  font-size: .82rem;
+  line-height: 1.55;
+  margin: 1.2em 0;
+}
+pre code { background: transparent; padding: 0; font-size: inherit; }
+
+input[type="checkbox"] { accent-color: var(--accent); margin-right: .4em; }
+
+
+.artifact-header {
+  display: flex; align-items: baseline; gap: .75rem; flex-wrap: wrap;
+  margin-bottom: 2rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border);
+}
+.artifact-header h1 { margin: 0; }
+.artifact-badge {
+  font-family: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, "Liberation Mono", monospace; font-size: .66rem; text-transform: uppercase;
+  letter-spacing: .08em; color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  border-radius: 999px; padding: .2em .7em; white-space: nowrap;
+}
+.artifact-meta { margin-left: auto; color: var(--muted); font-size: .72rem; font-family: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, "Liberation Mono", monospace; }
+.artifact-footer {
+  margin-top: 4rem; padding-top: 1rem; border-top: 1px solid var(--border);
+  color: var(--muted); font-size: .72rem; font-family: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, "Liberation Mono", monospace;
+}
+.artifact-mermaid { text-align: center; margin: 1.5rem 0; }
+</style>
+<style data-hljs>
+.hljs { color: var(--fg); background: transparent; }
+.hljs-comment, .hljs-quote { color: var(--hl-comment); font-style: italic; }
+.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-deletion { color: var(--hl-keyword); }
+.hljs-string, .hljs-regexp, .hljs-addition { color: var(--hl-string); }
+.hljs-number, .hljs-symbol, .hljs-bullet, .hljs-meta, .hljs-link { color: var(--hl-number); }
+.hljs-title, .hljs-section, .hljs-function .hljs-title { color: var(--hl-title); }
+.hljs-type, .hljs-class .hljs-title, .hljs-built_in { color: var(--hl-type); }
+.hljs-variable, .hljs-template-variable, .hljs-attr, .hljs-attribute, .hljs-property { color: var(--hl-attr); }
+.hljs-emphasis { font-style: italic; }
+.hljs-strong { font-weight: 600; }
+</style>
+</head>
+<body>
+<article>
+<header class="artifact-header">
+<h1>Agent Hub — Go Abstractions for Review</h1>
+<span class="artifact-badge">markdown</span>
+<span class="artifact-meta">2026-12-11 09:18:40</span>
+</header>
+<h1>Agent Hub — Go Handoff</h1>
+<p>Updated design incorporating the host, capability, persistence, and authentication discussion. <strong>Design only; no application implementation yet.</strong> This supersedes the original Go abstractions proposal.</p>
+<h2>1. Purpose and boundaries</h2>
+<p>A communication layer between a human and agents already running across hosts—not an agent orchestrator.</p>
+<ul>
+<li>Agent adapters report session state and interaction requests to a central hub.</li>
+<li>The hub routes semantic notifications using frontend preference and current presence.</li>
+<li>Each frontend renders its own UI; the hub never sends HTML, terminal escapes, or notch layouts.</li>
+<li>Replies return to the exact live session that originated the request.</li>
+<li>Notification destination and interaction destination may differ: learn about a question in the notch, answer on the website.</li>
+</ul>
+<p>Go is the implementation language. Start with concrete data contracts and a pure routing function; do not introduce generic adapter/store/transport interfaces before actual implementations require them.</p>
+<p>Assume one human user initially, multiple hosts, sessions, and frontend instances. OpenHub is reference material, not a chosen foundation.</p>
+<h2>2. Hosts and agent sessions</h2>
+<pre><code class="hljs language-go"><span class="hljs-keyword">package</span> hub
+
+<span class="hljs-keyword">import</span> (
+    <span class="hljs-string">&quot;context&quot;</span>
+    <span class="hljs-string">&quot;encoding/json&quot;</span>
+    <span class="hljs-string">&quot;time&quot;</span>
+)
+
+<span class="hljs-keyword">type</span> Host <span class="hljs-keyword">struct</span> {
+    ID         <span class="hljs-type">string</span>    <span class="hljs-string">`json:&quot;id&quot;`</span> <span class="hljs-comment">// hub-assigned</span>
+    Name       <span class="hljs-type">string</span>    <span class="hljs-string">`json:&quot;name&quot;`</span>
+    LastSeenAt time.Time <span class="hljs-string">`json:&quot;last_seen_at&quot;`</span>
+}
+
+<span class="hljs-keyword">type</span> AgentState <span class="hljs-type">string</span>
+
+<span class="hljs-keyword">const</span> (
+    StateWorking     AgentState = <span class="hljs-string">&quot;working&quot;</span>
+    StateIdle        AgentState = <span class="hljs-string">&quot;idle&quot;</span>
+    StatePaused      AgentState = <span class="hljs-string">&quot;paused&quot;</span>
+    StateNeedsAction AgentState = <span class="hljs-string">&quot;needs_action&quot;</span>
+)
+
+<span class="hljs-keyword">type</span> Session <span class="hljs-keyword">struct</span> {
+    ID        <span class="hljs-type">string</span>     <span class="hljs-string">`json:&quot;id&quot;`</span>
+    HostID    <span class="hljs-type">string</span>     <span class="hljs-string">`json:&quot;host_id&quot;`</span>
+    Agent     <span class="hljs-type">string</span>     <span class="hljs-string">`json:&quot;agent&quot;`</span>
+    State     AgentState <span class="hljs-string">`json:&quot;state&quot;`</span>
+    Summary   <span class="hljs-type">string</span>     <span class="hljs-string">`json:&quot;summary&quot;`</span>
+    UpdatedAt time.Time  <span class="hljs-string">`json:&quot;updated_at&quot;`</span>
+}</code></pre><p>Host identity is separate from sessions: one host can run many sessions. IDs are server-generated and stable; names are labels, not authentication.</p>
+<p>Proposed hub operations, shown as signatures rather than implementations:</p>
+<pre><code class="hljs language-go"><span class="hljs-function"><span class="hljs-keyword">func</span> <span class="hljs-params">(h *Hub)</span></span> RegisterHost(ctx context.Context, name <span class="hljs-type">string</span>) (Host, <span class="hljs-type">error</span>)
+<span class="hljs-function"><span class="hljs-keyword">func</span> <span class="hljs-params">(h *Hub)</span></span> MarkHostActive(ctx context.Context) <span class="hljs-type">error</span></code></pre><p>Registration requires authorized enrollment. Subsequent activity updates derive the host identity from the authenticated context, not a caller-supplied host ID. The server timestamps heartbeats. Active/inactive is derived from heartbeat age rather than a stored boolean.</p>
+<p>A reconnect must reuse the enrolled identity rather than create a new host on every startup. The exact enrollment response/endpoint contract remains to be specified.</p>
+<p><strong>Host liveness is not human presence.</strong> A Mac may be running agents while locked or unattended.</p>
+<p>A completed agent turn emits a <code>turn_completed</code> event and leaves the session <code>idle</code>. It does not mean the session ended or can no longer accept interaction.</p>
+<h2>3. Requests, actions, and responses</h2>
+<pre><code class="hljs language-go"><span class="hljs-keyword">type</span> Action <span class="hljs-keyword">struct</span> {
+    ID     <span class="hljs-type">string</span>          <span class="hljs-string">`json:&quot;id&quot;`</span>
+    Kind   <span class="hljs-type">string</span>          <span class="hljs-string">`json:&quot;kind&quot;`</span>
+    Params json.RawMessage <span class="hljs-string">`json:&quot;params,omitempty&quot;`</span>
+}
+
+<span class="hljs-keyword">type</span> Request <span class="hljs-keyword">struct</span> {
+    ID        <span class="hljs-type">string</span>   <span class="hljs-string">`json:&quot;id&quot;`</span>
+    SessionID <span class="hljs-type">string</span>   <span class="hljs-string">`json:&quot;session_id&quot;`</span>
+    Prompt    <span class="hljs-type">string</span>   <span class="hljs-string">`json:&quot;prompt&quot;`</span>
+    Actions   []Action <span class="hljs-string">`json:&quot;actions&quot;`</span>
+}
+
+<span class="hljs-keyword">type</span> AgentEvent <span class="hljs-keyword">struct</span> {
+    ID        <span class="hljs-type">string</span>    <span class="hljs-string">`json:&quot;id&quot;`</span>
+    SessionID <span class="hljs-type">string</span>    <span class="hljs-string">`json:&quot;session_id&quot;`</span>
+    Kind      <span class="hljs-type">string</span>    <span class="hljs-string">`json:&quot;kind&quot;`</span>
+    Summary   <span class="hljs-type">string</span>    <span class="hljs-string">`json:&quot;summary&quot;`</span>
+    Request   *Request  <span class="hljs-string">`json:&quot;request,omitempty&quot;`</span>
+    CreatedAt time.Time <span class="hljs-string">`json:&quot;created_at&quot;`</span>
+}
+
+<span class="hljs-comment">// Previously called Reply; ActionResponse makes its purpose clearer.</span>
+<span class="hljs-keyword">type</span> ActionResponse <span class="hljs-keyword">struct</span> {
+    ID        <span class="hljs-type">string</span>          <span class="hljs-string">`json:&quot;id&quot;`</span>
+    RequestID <span class="hljs-type">string</span>          <span class="hljs-string">`json:&quot;request_id&quot;`</span>
+    ActionID  <span class="hljs-type">string</span>          <span class="hljs-string">`json:&quot;action_id&quot;`</span>
+    Payload   json.RawMessage <span class="hljs-string">`json:&quot;payload&quot;`</span>
+}</code></pre><ul>
+<li><code>Session</code> is current state; <code>AgentEvent</code> records something that happened.</li>
+<li><code>Request</code> identifies a concrete unresolved interaction.</li>
+<li><code>Action</code> describes an operation the agent accepts for that request.</li>
+<li><code>ActionResponse</code> is the human&#39;s selected action/input, submitted by a frontend and delivered back to the agent. It is not the agent&#39;s answer or a generic chat message.</li>
+</ul>
+<p>Example agent request:</p>
+<pre><code class="hljs language-json"><span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;id&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;question-42&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;session_id&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;session-7&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;prompt&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Which database should I use?&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;actions&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-punctuation">{</span>
+    <span class="hljs-attr">&quot;id&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;select-db&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;kind&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;choose&quot;</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">&quot;params&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+      <span class="hljs-attr">&quot;choices&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span>
+        <span class="hljs-punctuation">{</span><span class="hljs-attr">&quot;id&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;local&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;label&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Local&quot;</span><span class="hljs-punctuation">}</span><span class="hljs-punctuation">,</span>
+        <span class="hljs-punctuation">{</span><span class="hljs-attr">&quot;id&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;staging&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;label&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;Staging&quot;</span><span class="hljs-punctuation">}</span>
+      <span class="hljs-punctuation">]</span>
+    <span class="hljs-punctuation">}</span>
+  <span class="hljs-punctuation">}</span><span class="hljs-punctuation">]</span>
+<span class="hljs-punctuation">}</span></code></pre><p>Frontend response:</p>
+<pre><code class="hljs language-json"><span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;id&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;response-91&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;request_id&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;question-42&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;action_id&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;select-db&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;payload&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span><span class="hljs-attr">&quot;choice_id&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;staging&quot;</span><span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">}</span></code></pre><p>The hub looks up the stored request to find the originating session. The agent adapter translates the response into that runtime&#39;s input mechanism.</p>
+<p>Start with a small action vocabulary, such as <code>reply_text</code> and <code>choose</code>. Kind-specific parameters and responses must be validated; <code>json.RawMessage</code> does not replace validation. Choice IDs are stable identifiers, not display labels.</p>
+<p>Track request lifecycle separately from the wire request: <code>pending</code>, <code>answered</code>, or <code>cancelled</code>. An agent can cancel an obsolete request; a session confirmed ended cancels its pending requests. A temporary disconnect alone does not establish that a session ended. Accepting an answer atomically changes a pending request to answered; reject late answers to answered or cancelled requests.</p>
+<p>For v1, send response-status updates from the hub back to the submitting frontend: <code>accepted</code> means the hub accepted the answer, <code>delivered</code> means the adapter acknowledged receipt, and <code>failed</code> means delivery failed. Adapter receipt does not prove the agent runtime applied the input. If confirmation is lost, the frontend must not display delivery as confirmed. Crash-safe retries and exactly-once runtime effects are out of scope for v1.</p>
+<p>New prompts, interruption, and resume commands are not modeled yet. Do not assume every adapter supports them.</p>
+<h2>4. Frontend capabilities, clients, and presence</h2>
+<p>Capabilities are a predefined bitmap, replacing the original struct/string-list proposal. Detailed flag semantics will be refined later.</p>
+<pre><code class="hljs language-go"><span class="hljs-keyword">type</span> Capabilities <span class="hljs-type">uint32</span>
+
+<span class="hljs-keyword">const</span> (
+    CanNotify Capabilities = <span class="hljs-number">1</span> &lt;&lt; <span class="hljs-literal">iota</span>
+    CanShowHistory
+    CanGiveAction
+)
+
+<span class="hljs-function"><span class="hljs-keyword">func</span> <span class="hljs-params">(c Capabilities)</span></span> Has(flag Capabilities) <span class="hljs-type">bool</span> {
+    <span class="hljs-keyword">return</span> c&amp;flag == flag
+}
+
+<span class="hljs-keyword">type</span> Client <span class="hljs-keyword">struct</span> {
+    ID           <span class="hljs-type">string</span>       <span class="hljs-string">`json:&quot;id&quot;`</span>
+    Name         <span class="hljs-type">string</span>       <span class="hljs-string">`json:&quot;name&quot;`</span>
+    Capabilities Capabilities <span class="hljs-string">`json:&quot;capabilities&quot;`</span>
+}
+
+<span class="hljs-keyword">type</span> Presence <span class="hljs-keyword">struct</span> {
+    ClientID         <span class="hljs-type">string</span>    <span class="hljs-string">`json:&quot;client_id&quot;`</span>
+    Available        <span class="hljs-type">bool</span>      <span class="hljs-string">`json:&quot;available&quot;`</span>
+    ViewingSessionID <span class="hljs-type">string</span>    <span class="hljs-string">`json:&quot;viewing_session_id,omitempty&quot;`</span> <span class="hljs-comment">// actively presenting live updates/questions</span>
+    ExpiresAt        time.Time <span class="hljs-string">`json:&quot;expires_at&quot;`</span>
+}</code></pre><ul>
+<li>A client ID identifies a registered frontend, not just a frontend type. Separate installed tmux/notch instances have separate IDs.</li>
+<li>The hosted website is one registered web frontend. Its browser tabs/connections have distinct temporary connection IDs under that client; opening a tab does not create another notification-order entry. Browser authentication authorizes these connections; a public client ID does not authenticate them.</li>
+<li>Track web presence per connection. A client is available if any unexpired connection is available, and a session is actively viewed if any unexpired, available connection is presenting its live updates/questions. Closing one tab removes only its presence. The routing function below takes these active views separately from aggregated client availability.</li>
+<li><code>CanNotify</code> means eligible for unsolicited notification delivery.</li>
+<li><code>CanShowHistory</code> and <code>CanGiveAction</code> affect presentation/interaction, not notification preference. Fine-grained per-action support is deferred.</li>
+<li>The website may support history and actions without receiving unsolicited notifications.</li>
+<li><code>Available</code> means eligible to reach the human now, not merely transport-connected. Adapters detect local conditions; the hub expires stale reports using server-assigned expiry.</li>
+<li>Viewing is scoped to a session. Watching A must not suppress B.</li>
+<li>An ntfy bridge can report usable delivery without claiming that the phone is currently being viewed.</li>
+</ul>
+<p>A notification-only client still receives a semantic question and can present a summary plus a link to the website. It need not offer answer controls.</p>
+<h2>5. Notification order and routing</h2>
+<p>No <code>NotificationPolicy</code> type is needed for a single ordered list.</p>
+<pre><code class="hljs language-go"><span class="hljs-comment">// Ordered client instance IDs, highest preference first.</span>
+<span class="hljs-keyword">var</span> notificationOrder []<span class="hljs-type">string</span></code></pre><p>Persist the order, load it at startup, and synchronize access when runtime updates are implemented. Preference changes do not change presence, and presence changes do not rewrite preference.</p>
+<p>Keep selection testable by passing the order explicitly:</p>
+<pre><code class="hljs language-go"><span class="hljs-keyword">type</span> NotificationOutcome <span class="hljs-type">string</span>
+
+<span class="hljs-keyword">const</span> (
+    NotificationSelected    NotificationOutcome = <span class="hljs-string">&quot;selected&quot;</span>
+    NotificationSuppressed  NotificationOutcome = <span class="hljs-string">&quot;suppressed&quot;</span>
+    NotificationUnavailable NotificationOutcome = <span class="hljs-string">&quot;unavailable&quot;</span>
+)
+
+<span class="hljs-keyword">type</span> NotificationSelection <span class="hljs-keyword">struct</span> {
+    Outcome  NotificationOutcome
+    ClientID <span class="hljs-type">string</span> <span class="hljs-comment">// set only when selected</span>
+}
+
+<span class="hljs-function"><span class="hljs-keyword">func</span> <span class="hljs-title">SelectNotificationClient</span><span class="hljs-params">(
+    sessionID <span class="hljs-type">string</span>,
+    order []<span class="hljs-type">string</span>,
+    clients <span class="hljs-keyword">map</span>[<span class="hljs-type">string</span>]Client,
+    presence <span class="hljs-keyword">map</span>[<span class="hljs-type">string</span>]Presence, // aggregated client availability
+    activeViews []Presence,      // individual connection reports
+    now time.Time,
+)</span></span> NotificationSelection {
+    <span class="hljs-keyword">for</span> _, p := <span class="hljs-keyword">range</span> activeViews {
+        _, registered := clients[p.ClientID]
+        <span class="hljs-keyword">if</span> registered &amp;&amp; p.Available &amp;&amp; now.Before(p.ExpiresAt) &amp;&amp;
+            p.ViewingSessionID == sessionID {
+            <span class="hljs-keyword">return</span> NotificationSelection{Outcome: NotificationSuppressed}
+        }
+    }
+
+    <span class="hljs-keyword">for</span> _, id := <span class="hljs-keyword">range</span> order {
+        c, exists := clients[id]
+        p, reported := presence[id]
+        <span class="hljs-keyword">if</span> exists &amp;&amp; reported &amp;&amp; c.Capabilities.Has(CanNotify) &amp;&amp;
+            p.Available &amp;&amp; now.Before(p.ExpiresAt) {
+            <span class="hljs-keyword">return</span> NotificationSelection{
+                Outcome: NotificationSelected,
+                ClientID: id,
+            }
+        }
+    }
+    <span class="hljs-keyword">return</span> NotificationSelection{Outcome: NotificationUnavailable}
+}</code></pre><p>This selects an attempted destination; it does not prove delivery. Failure fallback and unanswered-request escalation are separate concerns.</p>
+<p>Active viewing suppresses redundant notifications for that session. <code>ViewingSessionID</code> may be reported only while the frontend is actually presenting live updates/questions to the human. A background browser tab, open SSH connection, or history-only view must not claim attention. <code>NotificationSuppressed</code> is distinct from <code>NotificationUnavailable</code>, so callers can distinguish intentional suppression from no reachable destination.</p>
+<h2>6. Delivery and receipts</h2>
+<pre><code class="hljs language-go"><span class="hljs-keyword">type</span> Delivery <span class="hljs-keyword">struct</span> {
+    ID       <span class="hljs-type">string</span>     <span class="hljs-string">`json:&quot;id&quot;`</span>
+    ClientID <span class="hljs-type">string</span>     <span class="hljs-string">`json:&quot;client_id&quot;`</span>
+    Event    AgentEvent <span class="hljs-string">`json:&quot;event&quot;`</span>
+    OpenURL  <span class="hljs-type">string</span>     <span class="hljs-string">`json:&quot;open_url&quot;`</span>
+}
+
+<span class="hljs-keyword">type</span> Receipt <span class="hljs-keyword">struct</span> {
+    DeliveryID <span class="hljs-type">string</span> <span class="hljs-string">`json:&quot;delivery_id&quot;`</span>
+    Status     <span class="hljs-type">string</span> <span class="hljs-string">`json:&quot;status&quot;`</span> <span class="hljs-comment">// delivered, seen, failed</span>
+}</code></pre><p><code>OpenURL</code> is a conversation navigation hint, not a UI template. It must not contain credentials.</p>
+<p>Delivery, viewing, and answering are different facts. A successful ntfy submission does not mean the human read it. A request being answered is tracked independently of notification receipts.</p>
+<h2>7. Persistence</h2>
+<p>Postgres is the proposed database. Keep domain structs separate from credential-storage records; no ORM choice or full SQL schema is prescribed yet.</p>
+<p>Persist initially:</p>
+<ul>
+<li>Hosts and credential bindings.</li>
+<li>Frontend clients and capabilities.</li>
+<li>Notification order.</li>
+<li>Credential issuance/revocation metadata.</li>
+</ul>
+<p>Persist as reliable interaction is implemented:</p>
+<ul>
+<li>Sessions and their host ownership.</li>
+<li>Outstanding requests and resolution state.</li>
+<li>Event/response IDs needed for deduplication.</li>
+<li>Delivery state if retry/fallback must survive restarts.</li>
+</ul>
+<p>Keep live connections and current attention/presence ephemeral initially. Stored <code>LastSeenAt</code> may remain useful, but after a restart no client is considered currently present until it reconnects/reports. Heartbeat history is not a live connection.</p>
+<p>Persisting requests does not by itself restore a dead agent process; an adapter must reconnect and confirm whether a session can still accept responses.</p>
+<h2>8. Authentication and hardened identity</h2>
+<h3>Identity versus proof</h3>
+<p>IDs identify records. Credentials prove entitlement to those identities. Never authenticate a host/client by hostname, IP, MAC address, or possession of its public ID.</p>
+<p>Controlled enrollment establishes identity:</p>
+<ol>
+<li>An authorized user permits enrollment, proposed via a short-lived single-use enrollment token.</li>
+<li>The hub assigns an ID and issues authentication material.</li>
+<li>Installed adapters retain their identity/authentication material across reconnects.</li>
+<li>Credentials can be revoked independently.</li>
+</ol>
+<p>The exact enrollment/token-renewal API remains open.</p>
+<h3>JWT decision</h3>
+<p>Use signed JWTs as a pragmatic, familiar authentication mechanism for v1, not to achieve stateless authentication. Credential revocation remains database-backed. JWTs are accepted through either:</p>
+<pre><code class="hljs language-http"><span class="hljs-attribute">Authorization</span><span class="hljs-punctuation">: </span>Bearer &lt;jwt&gt;</code></pre><p>or a browser cookie:</p>
+<pre><code class="hljs language-http"><span class="hljs-attribute">Cookie</span><span class="hljs-punctuation">: </span>session=&lt;jwt&gt;</code></pre><p>Adapters use bearer headers. Browser login sets a Secure, HttpOnly cookie with an appropriate SameSite setting; do not embed permanent adapter tokens in frontend JavaScript.</p>
+<p>Suggested claims:</p>
+<pre><code class="hljs language-json"><span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">&quot;iss&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;agent-hub&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;aud&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;agent-hub&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;sub&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;credential-uuid&quot;</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;iat&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">1770000000</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">&quot;exp&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">1770003600</span>
+<span class="hljs-punctuation">}</span></code></pre><p><code>sub</code> references a database credential record that binds authentication to a host, client, or browser login. IDs and times here are illustrative. Capabilities and notification preferences remain server-side because they can change independently of tokens.</p>
+<p>The previous opaque-token/secret-hash proposal is superseded for access authentication by JWTs. Do not mechanically retain a <code>SecretHash</code> field unless we introduce a separate long-lived enrollment/refresh secret. JWT verification uses signing keys; the database record supplies identity binding and revocation.</p>
+<h3>Validation and authorization</h3>
+<ul>
+<li>Validate signature, a fixed allowed algorithm, issuer, audience, and expiration.</li>
+<li>Check that the credential record is active for immediate revocation; validation is deliberately database-backed, not purely stateless.</li>
+<li>Credential binding must be unambiguous. Exact browser-login/client association schema remains to be designed; an adapter identity and a human login are not interchangeable.</li>
+<li>Derive the acting identity from authentication. Hosts may update only their own sessions; clients may report presence only for their authorized identity.</li>
+<li>If an Authorization header is present, authenticate it. An invalid header must not silently fall back to cookies.</li>
+<li>Protect cookie-authenticated mutations against CSRF. Validate browser WebSocket origins as well.</li>
+<li>TLS is required outside explicitly local development. Do not put JWTs in URLs or logs.</li>
+<li>WebSocket authentication must follow a defined handshake; browser WebSocket APIs cannot simply set arbitrary Authorization headers. Same-origin cookies are suitable for the browser case. Long-lived connections must honor expiry/revocation, not just authenticate once forever.</li>
+</ul>
+<h3>Still open: renewal</h3>
+<p>Unattended adapters need a way to continue authenticating after JWT expiry. Options discussed:</p>
+<ul>
+<li>A long-lived, revocable enrollment/refresh secret that obtains short-lived JWTs.</li>
+<li>Longer-lived JWTs with database-backed revocation initially.</li>
+</ul>
+<p>No final choice or TTL has been made. Browser login, renewal, signing-key storage/rotation, and credential database schema require a concrete implementation design.</p>
+<h2>9. Runtime boundaries</h2>
+<pre><code class="hljs language-text">Agent adapter → authenticated session updates/events/requests → hub
+Agent adapter ← validated responses for its sessions ← hub
+
+Frontend → registration/presence/receipts/action responses → hub
+Frontend ← session data/semantic deliveries ← hub
+
+Hub → Postgres: identities, credentials, configuration, durable interaction state</code></pre><p>The hub owns authorization, request-to-session mapping, selection, deduplication, and single-resolution of requests. Agent adapters own integration with agent processes and acknowledge response receipt. Frontends own presence detection and rendering, including response delivery status. Single-resolution at the hub does not promise exactly-once effects in an agent runtime.</p>
+<h2>10. Initial verification goals</h2>
+<ol>
+<li>One host can own multiple sessions and reconnect without duplicating its identity.</li>
+<li>A host cannot heartbeat/update another host or its sessions.</li>
+<li>Viewing session A suppresses A&#39;s redundant notifications, not B&#39;s.</li>
+<li>Unavailable tmux falls through to notch; unavailable/expired notch falls through to ntfy.</li>
+<li>Reordering preference changes selection without changing presence.</li>
+<li>A notification-only client can receive a question it cannot answer.</li>
+<li>A non-notifying web client can view and answer requests.</li>
+<li>Responses reach the originating live session, not another session on the same host.</li>
+<li>Concurrent responses cannot resolve one request twice; duplicate response IDs do not trigger another hub submission. Cancelled or already answered requests reject late responses.</li>
+<li>Restart preserves registered identities/order/requests but does not resurrect live presence.</li>
+<li>Revoked/expired/wrong-audience JWTs fail; invalid bearer headers never fall back to cookies.</li>
+<li>Failed notification delivery can try the next eligible destination without mutating preference.</li>
+<li>Routing distinguishes selected, suppressed, and unavailable outcomes.</li>
+<li>Two web tabs can report presence independently; closing one does not clear the other&#39;s active view, and neither creates a new preference entry.</li>
+<li>Frontend response status distinguishes hub acceptance from adapter-confirmed delivery; missing confirmation is not shown as delivered.</li>
+<li>A completed turn emits <code>turn_completed</code> and leaves the session idle.</li>
+</ol>
+<h2>Change summary from the original proposal</h2>
+<ul>
+<li>Added server-assigned <code>Host</code> identity, enrollment, and authenticated heartbeats.</li>
+<li>Clarified that a reply is the human response to an offered action; named it <code>ActionResponse</code> in this handoff.</li>
+<li>Replaced capability fields/string lists with the three predefined bitmap flags.</li>
+<li>Replaced the <code>NotificationPolicy</code> wrapper with a notification-order slice.</li>
+<li>Added Postgres persistence boundaries and restart semantics.</li>
+<li>Selected JWT access authentication through bearer headers or browser cookies, with persistent credential bindings and revocation checks.</li>
+<li>Defined <code>turn_completed</code> as an event with an idle resulting session state.</li>
+<li>Added explicit routing outcomes and a shared web frontend with per-connection presence.</li>
+<li>Added pending/answered/cancelled request lifecycle and frontend response-status feedback; crash-safe retries and exactly-once runtime effects remain outside v1.</li>
+<li>Kept token renewal, exact schema, flag semantics, and further transport reliability as explicit unresolved details.</li>
+</ul>
+
+<footer class="artifact-footer">source: /Users/kunalkashyap/Homelab/agents</footer>
+</article>
+
+<script>
+(function () {
+  var slug = "agent-hub-go-abstractions-for-review";
+  var es = new EventSource("/events");
+  es.addEventListener("reload", function (e) {
+    try { if (e.data === slug || e.data === "*") location.reload(); } catch (_) {}
+  });
+})();
+</script>
+</body>
+</html>

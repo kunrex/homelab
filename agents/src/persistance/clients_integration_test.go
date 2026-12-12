@@ -14,7 +14,6 @@ import (
 	"github.com/kunrex/homelab/agents/src/auth"
 	"github.com/kunrex/homelab/agents/src/models"
 	"github.com/kunrex/homelab/agents/src/persistance"
-	"github.com/kunrex/homelab/agents/src/routes"
 	"github.com/kunrex/homelab/agents/src/runtime"
 )
 
@@ -22,7 +21,7 @@ func TestClientEndpointsIntegration(t *testing.T) {
 	pool := integrationPool(t)
 	ctx := context.Background()
 	store := persistance.NewDeviceStore(pool)
-	handler := routes.New(store, runtime.NewHostRegistry(), runtime.NewClientRegistry(), runtime.NewSessionRegistry(), nil, nil, "")
+	handler := newIntegrationRouter(store, runtime.NewHostRegistry(), runtime.NewClientRegistry(), runtime.NewSessionRegistry(), nil, nil, "")
 	request := func(h http.Handler, method, path, body, credential string, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -141,7 +140,7 @@ func TestClientEndpointsIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	request(handler, http.MethodPatch, "/clients/capabilities", `{"capabilities":2}`, first, http.StatusOK)
-	restarted := routes.New(persistance.NewDeviceStore(pool), runtime.NewHostRegistry(), runtime.NewClientRegistry(), runtime.NewSessionRegistry(), nil, nil, "")
+	restarted := newIntegrationRouter(persistance.NewDeviceStore(pool), runtime.NewHostRegistry(), runtime.NewClientRegistry(), runtime.NewSessionRegistry(), nil, nil, "")
 	if current := availability(restarted, first, `{"available":false}`); current.ID == a.ID || current.Available || current.Capabilities != models.CanShowHistory {
 		t.Fatal("restart retained runtime state or lost persistent capabilities")
 	}

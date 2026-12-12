@@ -5,7 +5,21 @@
 - All application source and tests belong under `src/`.
 - `src/models/models.go`: domain/communication contracts, capability flags, and statuses.
   `src/models/api.go`: HTTP request/response bodies; controllers build explicit responses rather than serializing storage records.
-- `src/runtime`: pure notification selection and concurrency-safe in-memory host/client/session registries; no HTTP or database dependencies.
+- `src/runtime`: pure global client destinations selection and concurrency-safe in-memory host/client/session registries; no HTTP or database dependencies.
+  `ClientDestinations` atomically publishes NotificationClientID + ActionClientID (public runtime IDs). Each role independently
+  selects the first available AND SSE-connected client in persisted priority order with CanNotify / CanGiveAction respectively.
+  CanShowHistory never grants eligibility; one client may fill both roles; empty IDs mean none. No session selection,
+  active-view suppression, expiry, or question/answer delivery is implemented. Presence remains a future model.
+- `src/routing`: concrete ClientSelector orchestration joins persistent device IDs/capabilities/order to ClientRegistry.Snapshot
+  and ClientManager.ConnectedClientIDs. Refresh serializes DB work through a context-aware gate; waiting plus DB work
+  has a five-second timeout (or shorter caller deadline). Only the latest invocation may publish; its DB failure or
+  timeout clears the pair, and obsolete results cannot overwrite it (obsolete calls return their own error or nil).
+  Runtime registries cache no capabilities. Controllers refresh after enrollment, availability/capability changes, and admin
+  reorder. Refresh failure returns generic 503 after the mutation was accepted (not rollback).
+  Main installs selector.LifecycleChanged once with ClientManager.SetChangeHandler; lifecycle refresh uses a background
+  context with Refresh enforcing the same total timeout. Hooks run AFTER transport locks on first subscription,
+  last disconnect/eviction, and manager close.
+  Multiple subscriptions retain eligibility until the last leaves; failed initial writes remove their subscription.
 - Host enrollment is intentionally unauthenticated name-only enrollment for a trusted deployment.
   Trim nonempty names; duplicate names create separate enrollments. Return a secret UUIDv4 credential once;
   the device stores and reuses it. The shared `devices` table persists only its SHA256 hash, name,
@@ -68,9 +82,10 @@
   every subscription for that client. Success means enqueue, not delivery. Missing subscriptions return ErrNotConnected;
   a full queue evicts/cancels only that subscription, continues healthy fanout, and returns ErrQueueFull (partial delivery).
   Subscription cleanup is identity-specific and never closes queue channels. No replay, event IDs, heartbeat, durable
-  buffering, agent event/routing integration, or HTTP send endpoint. Attach/disconnect never changes availability/views.
+  buffering, agent-event delivery integration, or HTTP send endpoint. Global destinations refresh through the optional lifecycle
+  hook; attach/disconnect never changes availability/views.
 - `src/routes`: Chi wiring only; register controller functions/methods, not handler closures or response helpers.
-- Route registration functions are called by `New(store, hosts, clients, sessions, agents, frontends, adminToken)`; put purpose comments above declarations.
+- Route registration functions are called by `New(store, hosts, clients, sessions, agents, frontends, selector, adminToken)`; put purpose comments above declarations.
 - `RegisterHost` registers only `POST /hosts/register` (201, credential only) and `POST /hosts/activity`
   (Bearer auth, required boolean `active`, 200 with runtime `id`, `name`, `active`). API responses/errors are JSON.
   Do not add list/admin/revoke endpoints or accept caller-supplied host identity.

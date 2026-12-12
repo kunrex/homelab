@@ -11,7 +11,7 @@ import (
 
 func TestRegisterClient(t *testing.T) {
 	mux := chi.NewRouter()
-	RegisterClient(mux, nil, runtime.NewClientRegistry(), nil)
+	RegisterClient(mux, nil, runtime.NewClientRegistry(), nil, nil)
 	for _, test := range []struct {
 		method string
 		path   string

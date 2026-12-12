@@ -9,19 +9,21 @@ import (
 	"github.com/kunrex/homelab/agents/src/auth"
 	"github.com/kunrex/homelab/agents/src/models"
 	"github.com/kunrex/homelab/agents/src/persistance"
+	"github.com/kunrex/homelab/agents/src/routing"
 	"github.com/kunrex/homelab/agents/src/runtime"
 	"github.com/kunrex/homelab/agents/src/transports"
 )
 
 // ClientController handles trusted enrollment, runtime availability, and capability replacement.
 type ClientController struct {
-	store   *persistance.DeviceStore
-	clients *runtime.ClientRegistry
-	events  *transports.ClientManager
+	store    *persistance.DeviceStore
+	clients  *runtime.ClientRegistry
+	events   *transports.ClientManager
+	selector *routing.ClientSelector
 }
 
-func NewClientController(store *persistance.DeviceStore, clients *runtime.ClientRegistry, events *transports.ClientManager) *ClientController {
-	return &ClientController{store: store, clients: clients, events: events}
+func NewClientController(store *persistance.DeviceStore, clients *runtime.ClientRegistry, events *transports.ClientManager, selector *routing.ClientSelector) *ClientController {
+	return &ClientController{store: store, clients: clients, events: events, selector: selector}
 }
 
 // ClientEvents authenticates each connection; identity is never taken from URLs.
@@ -66,6 +68,9 @@ func (c *ClientController) RegisterClient(w http.ResponseWriter, r *http.Request
 
 		return
 	}
+	if !refreshDestinations(w, r, c.selector) {
+		return
+	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusCreated, models.RegisterClientResponse{Credential: credential})
 }
@@ -104,6 +109,9 @@ func (c *ClientController) ReportAvailability(w http.ResponseWriter, r *http.Req
 		return
 	}
 	client := identity.ReportAvailability(c.clients, *request.Available)
+	if !refreshDestinations(w, r, c.selector) {
+		return
+	}
 	writeJSON(w, http.StatusOK, models.ClientAvailabilityResponse{ID: client.ID, Name: client.Name, Capabilities: client.Capabilities, Available: client.Available})
 }
 
@@ -126,6 +134,9 @@ func (c *ClientController) ReplaceCapabilities(w http.ResponseWriter, r *http.Re
 			writeJSON(w, http.StatusServiceUnavailable, models.ErrorResponse{Error: "client capability update unavailable"})
 		}
 
+		return
+	}
+	if !refreshDestinations(w, r, c.selector) {
 		return
 	}
 	writeJSON(w, http.StatusOK, models.ClientCapabilitiesResponse{Capabilities: *request.Capabilities})

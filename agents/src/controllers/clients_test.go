@@ -11,7 +11,7 @@ import (
 )
 
 func TestClientRegistrationInvalidPayloads(t *testing.T) {
-	controller := NewClientController(nil, runtime.NewClientRegistry(), nil)
+	controller := NewClientController(nil, runtime.NewClientRegistry(), nil, nil)
 	for _, body := range []string{"", "{", "null", "[]", `{}`, `{"name":null,"capabilities":0}`, `{"name":"  ","capabilities":0}`, `{"name":"ok"}`, `{"name":"ok","capabilities":null}`, `{"name":"ok","capabilities":-1}`, `{"name":"ok","capabilities":1.5}`, `{"name":"ok","capabilities":8}`, `{"name":"ok","capabilities":4294967296}`, `{"name":"ok","capabilities":"1"}`, `{"name":"ok","capabilities":true}`, `{"name":"ok","capabilities":0,"kind":"host"}`, `{"name":"ok","capabilities":0} {}`, `{"name":"` + strings.Repeat("x", 4096) + `","capabilities":0}`} {
 		w := httptest.NewRecorder()
 		controller.RegisterClient(w, httptest.NewRequest(http.MethodPost, "/clients/register", strings.NewReader(body)))
@@ -22,7 +22,7 @@ func TestClientRegistrationInvalidPayloads(t *testing.T) {
 }
 
 func TestClientAuthenticatesBeforePayload(t *testing.T) {
-	controller := NewClientController(nil, runtime.NewClientRegistry(), nil)
+	controller := NewClientController(nil, runtime.NewClientRegistry(), nil, nil)
 	for _, handler := range []http.HandlerFunc{controller.ReportAvailability, controller.ReplaceCapabilities, controller.ClientEvents} {
 		for _, headers := range [][]string{nil, {"Basic foo"}, {"Bearer invalid"}, {"Bearer d9428888-122b-4aab-8e96-123456789abc", "Bearer d9428888-122b-4aab-8e96-123456789abc"}} {
 			r := httptest.NewRequest(http.MethodPost, "/clients/availability", strings.NewReader("not json"))

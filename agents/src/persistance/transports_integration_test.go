@@ -15,7 +15,6 @@ import (
 	"github.com/kunrex/homelab/agents/src/auth"
 	"github.com/kunrex/homelab/agents/src/models"
 	"github.com/kunrex/homelab/agents/src/persistance"
-	"github.com/kunrex/homelab/agents/src/routes"
 	"github.com/kunrex/homelab/agents/src/runtime"
 	"github.com/kunrex/homelab/agents/src/transports"
 )
@@ -44,7 +43,7 @@ func TestAgentSocketEndpointsIntegration(t *testing.T) {
 	session := identity.RegisterSession(hosts, sessions, "pi")
 	manager := transports.NewAgentManager(sessions)
 	defer manager.Close()
-	server := httptest.NewServer(routes.New(store, hosts, runtime.NewClientRegistry(), sessions, manager, nil, ""))
+	server := httptest.NewServer(newIntegrationRouter(store, hosts, runtime.NewClientRegistry(), sessions, manager, nil, ""))
 	defer server.Close()
 	base := "ws" + strings.TrimPrefix(server.URL, "http")
 	path := "/sessions/" + session.ID + "/ws"

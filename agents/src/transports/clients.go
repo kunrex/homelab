@@ -19,14 +19,34 @@ const ClientEventConnected = "connected"
 // ClientManager broadcasts semantic JSON events to independent SSE subscriptions.
 // It does not own availability, authentication, replay, or notification selection.
 type ClientManager struct {
-	mu      sync.Mutex
-	clients map[string]map[*ClientSubscription]struct{}
-	closed  bool
-	streams sync.WaitGroup
+	mu            sync.Mutex
+	clients       map[string]map[*ClientSubscription]struct{}
+	closed        bool
+	streams       sync.WaitGroup
+	changeHandler func()
 }
 
 func NewClientManager() *ClientManager {
 	return &ClientManager{clients: make(map[string]map[*ClientSubscription]struct{})}
+}
+
+// SetChangeHandler installs an optional lifecycle hook during setup.
+func (m *ClientManager) SetChangeHandler(handler func()) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.changeHandler = handler
+}
+
+// ConnectedClientIDs returns a copy; a reserved subscription counts as connected.
+func (m *ClientManager) ConnectedClientIDs() map[string]bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	result := make(map[string]bool, len(m.clients))
+	for id := range m.clients {
+		result[id] = true
+	}
+
+	return result
 }
 
 // ClientSubscription belongs to exactly one client. Close removes only this
@@ -44,33 +64,50 @@ type ClientSubscription struct {
 // Callers must Close it even if they never call Serve.
 func (m *ClientManager) Subscribe(clientID string) (*ClientSubscription, error) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	if m.closed {
+		m.mu.Unlock()
+
 		return nil, ErrClosed
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &ClientSubscription{manager: m, clientID: clientID, ctx: ctx, cancel: cancel, outbound: make(chan []byte, clientQueueSize)}
+	first := len(m.clients[clientID]) == 0
 	if m.clients[clientID] == nil {
 		m.clients[clientID] = make(map[*ClientSubscription]struct{})
 	}
 	m.clients[clientID][s] = struct{}{}
+	handler := m.changeHandler
+	m.mu.Unlock()
+	if first && handler != nil {
+		handler()
+	}
 
 	return s, nil
 }
 
 func (s *ClientSubscription) Close() {
-	s.manager.mu.Lock()
-	defer s.manager.mu.Unlock()
-	s.removeLocked()
+	m := s.manager
+	m.mu.Lock()
+	changed := s.removeLocked()
+	handler := m.changeHandler
+	m.mu.Unlock()
+	if changed && handler != nil {
+		handler()
+	}
 }
 
-func (s *ClientSubscription) removeLocked() {
+func (s *ClientSubscription) removeLocked() bool {
 	s.cancel()
 	subscriptions := s.manager.clients[s.clientID]
+	_, exists := subscriptions[s]
 	delete(subscriptions, s)
-	if len(subscriptions) == 0 {
+	if exists && len(subscriptions) == 0 {
 		delete(s.manager.clients, s.clientID)
+
+		return true
 	}
+
+	return false
 }
 
 // Send marshals once and enqueues to ALL subscriptions, never doing network I/O
@@ -92,21 +129,31 @@ func (m *ClientManager) Send(clientID string, event string, payload any) error {
 	}
 	frame := []byte(fmt.Sprintf("event: %s\ndata: %s\n\n", event, data))
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	if m.closed {
+		m.mu.Unlock()
+
 		return ErrClosed
 	}
 	if len(m.clients[clientID]) == 0 {
+		m.mu.Unlock()
+
 		return ErrNotConnected
 	}
+	changed := false
 	var result error
 	for s := range m.clients[clientID] {
 		select {
 		case s.outbound <- frame:
 		default:
-			s.removeLocked()
+			changed = s.removeLocked() || changed
 			result = ErrQueueFull
 		}
+	}
+
+	handler := m.changeHandler
+	m.mu.Unlock()
+	if changed && handler != nil {
+		handler()
 	}
 
 	return result
@@ -174,12 +221,17 @@ func (s *ClientSubscription) Serve(ctx context.Context, w http.ResponseWriter) e
 // It is safe to call repeatedly or concurrently.
 func (m *ClientManager) Close() {
 	m.mu.Lock()
+	changed := !m.closed
 	m.closed = true
 	for _, subscriptions := range m.clients {
 		for s := range subscriptions {
 			s.removeLocked()
 		}
 	}
+	handler := m.changeHandler
 	m.mu.Unlock()
+	if changed && handler != nil {
+		handler()
+	}
 	m.streams.Wait()
 }

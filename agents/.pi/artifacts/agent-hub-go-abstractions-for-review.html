@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="artifact-kind" content="markdown">
-<meta name="artifact-generated" content="1797078046833">
+<meta name="artifact-generated" content="1797081277129">
 <meta name="artifact-project" content="/Users/kunalkashyap/Homelab/agents">
 <title>Agent Hub — Go Abstractions for Review</title>
 <style data-base>:root { color-scheme: light dark;
@@ -149,10 +149,10 @@ input[type="checkbox"] { accent-color: var(--accent); margin-right: .4em; }
 <header class="artifact-header">
 <h1>Agent Hub — Go Abstractions for Review</h1>
 <span class="artifact-badge">markdown</span>
-<span class="artifact-meta">2026-12-12 12:20:46</span>
+<span class="artifact-meta">2026-12-12 13:14:37</span>
 </header>
 <h1>Agent Hub — Go Handoff</h1>
-<p>Authoritative design incorporating approved host and client enrollment: shared persistent device credentials/roles, persistent client capability replacement, and ephemeral runtime host activity/client availability. These APIs, runtime-only session registration/unregistration and state updates, persistent client priority slots and token-protected priority administration, persistence initialization, and pure notification selection are implemented; interaction-scoped agent WebSocket state updates/completion and authenticated frontend SSE transport are also implemented. Question payloads, human-response delivery, browser login, and frontend session-view/connection-presence aggregation below remain future work. Server/native SSE frontends use client Bearer headers; browser login is not a prerequisite. This supersedes earlier persistent-public-ID, JWT, and heartbeat proposals.</p>
+<p>Authoritative design incorporating approved host and client enrollment: shared persistent device credentials/roles, persistent client capability replacement, and ephemeral runtime host activity/client availability. These APIs, runtime-only session registration/unregistration and state updates, persistent client priority slots and token-protected priority administration, persistence initialization, and global independent notification/action destinations selection are implemented; interaction-scoped agent WebSocket state updates/completion and authenticated frontend SSE transport are also implemented. Question payloads, human-response delivery, browser login, and frontend session-view/connection-presence aggregation below remain future work. Server/native SSE frontends use client Bearer headers; browser login is not a prerequisite. This supersedes earlier persistent-public-ID, JWT, and heartbeat proposals.</p>
 <h2>1. Purpose and boundaries</h2>
 <p>A communication layer between a human and agents already running across hosts—not an agent orchestrator.</p>
 <ul>
@@ -291,15 +291,15 @@ input[type="checkbox"] { accent-color: var(--accent); margin-right: .4em; }
 </li>
 <li><p><code>POST /clients/availability {&quot;available&quot;:true|false}</code> with client Bearer credential → <code>200 {&quot;id&quot;:&quot;&lt;runtime UUIDv4&gt;&quot;,&quot;name&quot;:&quot;frontend name&quot;,&quot;capabilities&quot;:3,&quot;available&quot;:true|false}</code>. Boolean is required (null/omitted invalid). Allocate the public ID on the first report, even false, or authenticated SSE attach (initially unavailable); retain across toggles/attaches within a run, regenerate after restart. Availability is explicit, memory-only, and never expires automatically.</p>
 </li>
-<li><p><code>PATCH /clients/capabilities {&quot;capabilities&quot;:4}</code> with client Bearer credential → <code>200 {&quot;capabilities&quot;:4}</code>. Replace the entire persistent bitmap, not OR flags. Zero removes all flags. This changes no credential, enrollment identity, creation time, public runtime ID, or availability, and does not allocate a runtime entry. The next availability report reads the current bitmap through authentication; the registry does not cache capabilities. No registry notification snapshot/list API is implemented.</p>
+<li><p><code>PATCH /clients/capabilities {&quot;capabilities&quot;:4}</code> with client Bearer credential → <code>200 {&quot;capabilities&quot;:4}</code>. Replace the entire persistent bitmap, not OR flags. Zero removes all flags. This changes no credential, enrollment identity, creation time, public runtime ID, or availability, and does not allocate a runtime entry. The next availability report reads the current bitmap through authentication; the registry does not cache capabilities. An internal registry Snapshot returns copied runtime IDs/availability keyed by enrollment UUID; it contains no capabilities.</p>
 </li>
 <li><p><code>GET /clients/events</code> with the same single <code>Authorization: Bearer &lt;client credential&gt;</code> header → 200 <code>text/event-stream</code>, <code>Cache-Control: no-cache</code>, <code>X-Accel-Buffering: no</code>. Missing/invalid/unknown/host/duplicate credentials return generic JSON 401; DB failures return generic JSON 503. Caller-supplied IDs are never used. The initial flushed frame is <code>event: connected</code> with JSON <code>data: {&quot;client_id&quot;:&quot;&lt;runtime UUIDv4&gt;&quot;}</code> followed by a blank line, with no SSE <code>id</code>. <code>Identity.EnsureClient</code> hides enrollment identity and preserves existing explicit availability; a new runtime client defaults to unavailable. Capabilities always come from authentication, never registry caches. Attach/disconnect do not alter availability or active views.</p>
 </li>
 </ul>
 <p><code>src/transports.ClientManager</code> is a separate concrete subscription registry, not a generic abstraction shared with WebSockets. <code>Subscribe(clientID)</code> reserves an independent subscription; the controller defers its Close and synchronously calls <code>subscription.Serve(ctx,w)</code>. Unlike a hijacked WebSocket, the HTTP handler must remain active until Serve returns. The transport writes/flushed frames only while Serve runs; errors terminate the stream, never append HTTP JSON. <code>ClientManager.Close</code> cancels all subscriptions, rejects subscriptions/sends, and waits for active Serve loops (subscriptions that never started Serve do not block shutdown). Standard net/http per-frame write/flush deadlines bound blocked writes to five seconds; custom writers must implement deadline support or Unwrap for that bound. The deadline is cleared after each frame so idle HTTP/2 streams do not inherit a write timeout.</p>
-<p><code>ClientManager.Send(clientID string, event string, payload any) error</code> marshals semantic JSON once, validates event names as ASCII letters/digits/underscore/hyphen, and broadcasts <code>event: &lt;name&gt;\ndata: &lt;compact JSON&gt;\n\n</code> to every subscription of that client. It does no network I/O under the registry lock. Success means enqueued, not delivered. Each subscription has its own bounded 16-event queue; a full queue cancels/removes only that subscription, continues healthy fanout, and returns <code>ErrQueueFull</code> (partial fanout is possible). Missing subscriptions return <code>ErrNotConnected</code>, closed managers <code>ErrClosed</code>; invalid event names and unmarshalable payloads return errors without enqueue. Cleanup removes only its own subscription and never closes queue channels. No replay/event IDs, retry directives, durable buffering, heartbeat, HTTP send endpoint, notification selection integration, or agent-event wiring is implemented. <code>connected</code> is a handshake, not a replay event.</p>
+<p><code>ClientManager.Send(clientID string, event string, payload any) error</code> marshals semantic JSON once, validates event names as ASCII letters/digits/underscore/hyphen, and broadcasts <code>event: &lt;name&gt;\ndata: &lt;compact JSON&gt;\n\n</code> to every subscription of that client. It does no network I/O under the registry lock. Success means enqueued, not delivered. Each subscription has its own bounded 16-event queue; a full queue cancels/removes only that subscription, continues healthy fanout, and returns <code>ErrQueueFull</code> (partial fanout is possible). Missing subscriptions return <code>ErrNotConnected</code>, closed managers <code>ErrClosed</code>; invalid event names and unmarshalable payloads return errors without enqueue. Cleanup removes only its own subscription and never closes queue channels. No replay/event IDs, retry directives, durable buffering, heartbeat, HTTP send endpoint, agent-event wiring, or question/answer delivery is implemented. Global destination selection is integrated through lifecycle hooks, not delivery. <code>connected</code> is a handshake, not a replay event.</p>
 <p>Host and client credentials are checked against Postgres on every authenticated request with persisted role enforcement. Cross-role use returns the same 401 as invalid credentials. All bodies use strict defined fields, one JSON value, and a 4 KiB limit. Malformed/missing capability or availability values return 400; database authentication/update failures return generic 503, enrollment failures generic 500.</p>
-<p>The <code>Presence</code> model and connection/view/expiry design below are <strong>future contracts used by pure selection tests</strong>, not fields in the enrollment table or implemented availability endpoints. No expiry, heartbeat, viewing-session, or browser-tab aggregation is implemented.</p>
+<p>The <code>Presence</code> model and connection/view/expiry design below are <strong>future contracts, not selection inputs</strong>, not fields in the enrollment table or implemented availability endpoints. No expiry, heartbeat, viewing-session, or browser-tab aggregation is implemented.</p>
 <pre><code class="hljs language-go"><span class="hljs-keyword">type</span> Capabilities <span class="hljs-type">uint32</span>
 
 <span class="hljs-keyword">const</span> (
@@ -326,7 +326,7 @@ input[type="checkbox"] { accent-color: var(--accent); margin-right: .4em; }
 }</code></pre><ul>
 <li>A public client ID identifies a frontend at runtime, not just a frontend type or its persistent enrollment key. Separate installed notch instances have separate IDs; IDs reset after hub restart. tmux is a host-side agent session environment, not a frontend.</li>
 <li>The hosted website is one registered web frontend. Its browser tabs/connections have distinct temporary connection IDs under that client; opening a tab does not create another notification-order entry. The implemented server/native SSE connections use client Bearer headers; future browser authentication needs a separate design. A public client ID does not authenticate either.</li>
-<li>Track web presence per connection. A client is available if any unexpired connection is available, and a session is actively viewed if any unexpired, available connection is presenting its live updates/questions. Closing one tab removes only its presence. The routing function below takes these active views separately from aggregated client availability.</li>
+<li>Track web presence per connection. A client is available if any unexpired connection is available, and a session is actively viewed if any unexpired, available connection is presenting its live updates/questions. Closing one tab removes only its presence. Current global selection does not consume views or connection-presence aggregation.</li>
 <li><code>CanNotify</code> means eligible for unsolicited notification delivery.</li>
 <li><code>CanShowHistory</code> and <code>CanGiveAction</code> affect presentation/interaction, not notification preference. Fine-grained per-action support is deferred.</li>
 <li>The website may support history and actions without receiving unsolicited notifications.</li>
@@ -337,60 +337,21 @@ input[type="checkbox"] { accent-color: var(--accent); margin-right: .4em; }
 <p>A notification-only client still receives a semantic question and can present a summary plus a link to the website. It need not offer answer controls.</p>
 <h2>5. Notification order and routing</h2>
 <p>No <code>NotificationPolicy</code> type is needed for a single ordered list.</p>
-<pre><code class="hljs language-go"><span class="hljs-comment">// Ordered client instance IDs, highest preference first.</span>
-<span class="hljs-keyword">var</span> notificationOrder []<span class="hljs-type">string</span></code></pre><p>Persistent preference is implemented in <code>client_priorities</code>; lower priority means higher preference. Client enrollment atomically appends one slot at max(priority)+1 in the same transaction as enrollment. Hosts receive no slots. Reordering swaps only device references between fixed slots; slot IDs and priorities never change. Gaps are supported by nearest lower/greater priority queries. Enrollment and reorder both acquire the same fixed <code>pg_advisory_xact_lock</code> before reading slots, serializing mutations across hub processes. Failure rolls back the whole transaction. Preference changes do not change presence, and presence changes do not rewrite preference.</p>
+<p>The database supplies the ordered stable device IDs; selection receives ordered candidates after joining to runtime public IDs. There is no mutable global order slice.</p>
+<p>Persistent preference is implemented in <code>client_priorities</code>; lower priority means higher preference. Client enrollment atomically appends one slot at max(priority)+1 in the same transaction as enrollment. Hosts receive no slots. Reordering swaps only device references between fixed slots; slot IDs and priorities never change. Gaps are supported by nearest lower/greater priority queries. Enrollment and reorder both acquire the same fixed <code>pg_advisory_xact_lock</code> before reading slots, serializing mutations across hub processes. Failure rolls back the whole transaction. Preference changes do not change presence, and presence changes do not rewrite preference.</p>
 <p>Admin API (implemented):</p>
 <ul>
 <li>Configure optional <code>ADMIN_TOKEN</code> through <code>env.Load()</code>; local <code>.env</code> loads without overriding process values, including explicit empty values. Missing/empty disables admin access (401). Use a separate high-entropy secret, not a device credential; it need not be a UUID. No token logging or token body/query authentication.</li>
 <li>Exactly one <code>Authorization: Bearer &lt;ADMIN_TOKEN&gt;</code> header is required. Scheme is case-insensitive, token comparison is constant-time and exact. No device DB authentication runs for admin. Invalid/missing/duplicate credentials return generic JSON 401 before handlers/DB work.</li>
 <li><code>GET /admin/clients</code> → <code>200 {&quot;clients&quot;:[{&quot;device_id&quot;:&quot;&lt;persistent devices.id&gt;&quot;,&quot;name&quot;:&quot;notch&quot;,&quot;capabilities&quot;:3,&quot;priority&quot;:0}]}</code> in ascending priority order; empty list is <code>[]</code>. No credentials, hashes, slot IDs, or runtime availability are exposed.</li>
 <li><code>POST /admin/clients/{device_id}/push_up</code> and <code>/push_down</code> → 204 without a body, including successful top/bottom no-ops. Invalid UUID → 400; unknown device or host → 404; DB failure → generic 503. No request body is required.</li>
-<li>These routes deliberately use stable persistent device UUIDs, not public runtime IDs. Device APIs continue hiding enrollment IDs. Runtime selection still accepts an explicit runtime-ID order; translating persisted preferences to live runtime identities and delivery integration remains future work.</li>
+<li>These routes deliberately use stable persistent device UUIDs, not public runtime IDs. Device APIs continue hiding enrollment IDs. The concrete <code>src/routing.ClientSelector</code> joins these stable IDs to copied runtime registry entries; capabilities always come from the DB.</li>
 </ul>
-<p>Keep selection testable by passing the order explicitly:</p>
-<pre><code class="hljs language-go"><span class="hljs-keyword">type</span> NotificationOutcome <span class="hljs-type">string</span>
-
-<span class="hljs-keyword">const</span> (
-    NotificationSelected    NotificationOutcome = <span class="hljs-string">&quot;selected&quot;</span>
-    NotificationSuppressed  NotificationOutcome = <span class="hljs-string">&quot;suppressed&quot;</span>
-    NotificationUnavailable NotificationOutcome = <span class="hljs-string">&quot;unavailable&quot;</span>
-)
-
-<span class="hljs-keyword">type</span> NotificationSelection <span class="hljs-keyword">struct</span> {
-    Outcome  NotificationOutcome
-    ClientID <span class="hljs-type">string</span> <span class="hljs-comment">// set only when selected</span>
-}
-
-<span class="hljs-function"><span class="hljs-keyword">func</span> <span class="hljs-title">SelectNotificationClient</span><span class="hljs-params">(
-    sessionID <span class="hljs-type">string</span>,
-    order []<span class="hljs-type">string</span>,
-    clients <span class="hljs-keyword">map</span>[<span class="hljs-type">string</span>]Client,
-    presence <span class="hljs-keyword">map</span>[<span class="hljs-type">string</span>]Presence, // aggregated client availability
-    activeViews []Presence,      // individual connection reports
-    now time.Time,
-)</span></span> NotificationSelection {
-    <span class="hljs-keyword">for</span> _, p := <span class="hljs-keyword">range</span> activeViews {
-        _, registered := clients[p.ClientID]
-        <span class="hljs-keyword">if</span> registered &amp;&amp; p.Available &amp;&amp; now.Before(p.ExpiresAt) &amp;&amp;
-            p.ViewingSessionID == sessionID {
-            <span class="hljs-keyword">return</span> NotificationSelection{Outcome: NotificationSuppressed}
-        }
-    }
-
-    <span class="hljs-keyword">for</span> _, id := <span class="hljs-keyword">range</span> order {
-        c, exists := clients[id]
-        p, reported := presence[id]
-        <span class="hljs-keyword">if</span> exists &amp;&amp; reported &amp;&amp; c.Capabilities.Has(CanNotify) &amp;&amp;
-            p.Available &amp;&amp; now.Before(p.ExpiresAt) {
-            <span class="hljs-keyword">return</span> NotificationSelection{
-                Outcome: NotificationSelected,
-                ClientID: id,
-            }
-        }
-    }
-    <span class="hljs-keyword">return</span> NotificationSelection{Outcome: NotificationUnavailable}
-}</code></pre><p>This selects an attempted destination; it does not prove delivery. Failure fallback and unanswered-request escalation are separate concerns.</p>
-<p>Active viewing suppresses redundant notifications for that session. <code>ViewingSessionID</code> may be reported only while the frontend is actually presenting live updates/questions to the human. A background browser tab, open SSH connection, or history-only view must not claim attention. <code>NotificationSuppressed</code> is distinct from <code>NotificationUnavailable</code>, so callers can distinguish intentional suppression from no reachable destination.</p>
+<h3>Implemented global selection</h3>
+<p><code>src/runtime/client_destinations.go</code> owns pure ordered-candidate selection and concurrency-safe publication of one <code>DestinationSnapshot</code>: <code>NotificationClientID</code> and <code>ActionClientID</code>, both public runtime IDs. Each role independently takes the first explicitly available AND SSE-connected client with <code>CanNotify</code> or <code>CanGiveAction</code>. <code>CanShowHistory</code> never grants eligibility. A single device may fill both roles; absent destinations are empty strings. Selection is global, not per-session; no active-view suppression, expiry, delivery, or question/answer flow is implemented.</p>
+<p><code>src/routing</code> is the concrete orchestration package, importing persistence, runtime, and transports without putting database work in runtime or transport. <code>ClientSelector.Refresh(ctx)</code> serializes DB work through a context-aware gate, bounding waiting plus DB work to five seconds or a shorter caller deadline. A short publication mutex assigns invocation generations and allows only the latest invocation to publish; it is never held over DB I/O. Latest-attempt failure or timeout clears both destinations, including when timing out while waiting. Obsolete successes and failures cannot overwrite a newer result; obsolete calls return their own error, or nil on success. <code>ClientRegistry.Snapshot()</code> returns a copy keyed by enrollment UUID, containing runtime ID and availability only. <code>ClientManager.ConnectedClientIDs()</code> returns a copy of subscribed runtime IDs. DB query failure clears both destinations (fail closed).</p>
+<p>Client/admin controllers refresh after enrollment, availability reports, capability replacement (including zero and devices without runtime entries), and priority moves. A refresh failure returns generic 503 <strong>after the underlying mutation may already have succeeded</strong>, not a rollback. Main creates the shared runtime destinations and concrete selector, and installs <code>selector.LifecycleChanged</code> with <code>SetChangeHandler</code> before serving. Lifecycle refresh uses a background context with Refresh enforcing the same five-second total timeout and logs only a generic failure message. Callbacks run after transport locks are released on first subscription, last disconnect, last slow-queue eviction, and manager close. A subscription counts as connected before first flush; failed initial writes remove it. Closing one of several subscriptions retains eligibility. Availability never changes on attach/disconnect. No new HTTP destinations endpoint exists. Agent/session routes will consume this snapshot later.</p>
+<p>The obsolete <code>SelectNotificationClient</code> implementation and its session-view/expiry tests were removed; global candidate, concurrency, lifecycle, and database integration tests replace them. This snapshot selects attempted destinations, not confirmed delivery. Failure fallback and unanswered-request escalation remain separate future concerns. Session-view suppression is not implemented; any future attention policy must be explicitly designed separately from this global snapshot.</p>
 <h2>6. Delivery and receipts</h2>
 <pre><code class="hljs language-go"><span class="hljs-keyword">type</span> Delivery <span class="hljs-keyword">struct</span> {
     ID       <span class="hljs-type">string</span>     <span class="hljs-string">`json:&quot;id&quot;`</span>
@@ -445,7 +406,7 @@ device_ref UUID <span class="hljs-keyword">NOT NULL</span> <span class="hljs-key
 <p>Client device enrollment/Bearer authentication is implemented above; human browser login and connection binding are not. An agent adapter identity and human login are not interchangeable. A public client ID does not authenticate a frontend. Browser login and client binding need a separate concrete design; host bearer credentials do not authorize browser sessions.</p>
 <p>Retain the future browser security requirements: Secure/HttpOnly cookies with appropriate SameSite if cookies are chosen, CSRF protection for cookie-authenticated mutations, browser WebSocket origin checks, and a defined WebSocket authentication handshake (browser APIs cannot set arbitrary Authorization headers). Long-lived connection authorization must be designed explicitly. Do not infer a JWT, expiry, heartbeat, or refresh implementation from these future requirements.</p>
 <h2>9. Runtime boundaries</h2>
-<p><code>src/controllers</code> owns HTTP handling, validation, upgrade acceptance, and JSON responses; <code>src/routes</code> only wires controller methods/functions. <code>src/transports</code> owns concrete AgentManager and ClientManager implementations: adopted WebSocket lifetime, the session connection map, bounded outbound queues, read/write pumps, socket protocol validation/acks, and SSE subscriptions/encoding/blocking stream lifetimes. It imports auth/runtime/models, not controllers or routes. Routes.New takes store, hosts, clients, sessions, agents, frontends, adminToken; main defers both manager Close calls before pool.Close. Wire bodies remain defined in <code>src/models/api.go</code>, separate from domain/communication models and internal enrollment storage records.</p>
+<p><code>src/controllers</code> owns HTTP handling, validation, upgrade acceptance, and JSON responses; <code>src/routes</code> only wires controller methods/functions. <code>src/transports</code> owns concrete AgentManager and ClientManager implementations: adopted WebSocket lifetime, the session connection map, bounded outbound queues, read/write pumps, socket protocol validation/acks, and SSE subscriptions/encoding/blocking stream lifetimes. It imports auth/runtime/models, not controllers or routes. Routes.New takes store, hosts, clients, sessions, agents, frontends, selector, adminToken; main defers both manager Close calls before pool.Close. Wire bodies remain defined in <code>src/models/api.go</code>, separate from domain/communication models and internal enrollment storage records.</p>
 <pre><code class="hljs language-text">Agent adapter → authenticated session updates/events/requests → hub
 Agent adapter ← validated responses for its sessions ← hub
 
@@ -457,8 +418,8 @@ Hub → Postgres: internal device identities, roles, credential hashes, client c
 <ol>
 <li>A host reuses its stored credential across reconnects; runtime ID is stable within a hub run and changes after restart. Duplicate names remain separate enrollments.</li>
 <li>A host cannot report activity as another host; session registration and removal also derive ownership from authentication.</li>
-<li>Viewing session A suppresses A&#39;s redundant notifications, not B&#39;s.</li>
-<li>Unavailable/expired notch falls through to ntfy; tmux is not a frontend destination.</li>
+<li>Global notification/action destinations are selected independently, with no session viewing suppression.</li>
+<li>Unavailable or SSE-disconnected clients are skipped; explicit availability has no expiry. tmux is not a frontend destination.</li>
 <li>Reordering preference changes selection without changing presence.</li>
 <li>A notification-only client can receive a question it cannot answer.</li>
 <li>A non-notifying web client can view and answer requests.</li>
@@ -467,7 +428,7 @@ Hub → Postgres: internal device identities, roles, credential hashes, client c
 <li>Restart preserves enrollments/credential hashes but regenerates public host IDs and clears activity. Persisted order and future persisted requests do not resurrect live presence.</li>
 <li>Missing, malformed, and unknown opaque bearer credentials fail with 401. Each authenticated request checks Postgres; database failures return generic 5xx, not 401. Raw credentials and internal enrollment identities/hashes never appear in activity JSON or errors.</li>
 <li>Failed notification delivery can try the next eligible destination without mutating preference.</li>
-<li>Routing distinguishes selected, suppressed, and unavailable outcomes.</li>
+<li>Global routing publishes one atomic pair of runtime IDs; an empty role means no eligible destination.</li>
 <li>Two web tabs can report presence independently; closing one does not clear the other&#39;s active view, and neither creates a new preference entry.</li>
 <li>Frontend response status distinguishes hub acceptance from adapter-confirmed delivery; missing confirmation is not shown as delivered.</li>
 <li>A completed update leaves the session idle; future <code>turn_completed</code> event emission is not implemented.</li>

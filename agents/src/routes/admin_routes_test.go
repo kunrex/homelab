@@ -11,7 +11,7 @@ import (
 
 func TestRegisterAdmin(t *testing.T) {
 	mux := chi.NewRouter()
-	RegisterAdmin(mux, nil, "admin-secret")
+	RegisterAdmin(mux, nil, nil, "admin-secret")
 	for _, test := range []struct {
 		method, path, token string
 		status              int
@@ -36,7 +36,7 @@ func TestRegisterAdmin(t *testing.T) {
 		}
 	}
 	// New must wire the admin routes even when access is disabled (no DB touched).
-	handler := New(nil, runtime.NewHostRegistry(), runtime.NewClientRegistry(), runtime.NewSessionRegistry(), nil, nil, "")
+	handler := New(nil, runtime.NewHostRegistry(), runtime.NewClientRegistry(), runtime.NewSessionRegistry(), nil, nil, nil, "")
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, "/admin/clients", nil)
 	r.Header.Set("Authorization", "Bearer admin-secret")

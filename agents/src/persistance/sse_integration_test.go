@@ -15,7 +15,6 @@ import (
 	"github.com/kunrex/homelab/agents/src/auth"
 	"github.com/kunrex/homelab/agents/src/models"
 	"github.com/kunrex/homelab/agents/src/persistance"
-	"github.com/kunrex/homelab/agents/src/routes"
 	"github.com/kunrex/homelab/agents/src/runtime"
 	"github.com/kunrex/homelab/agents/src/transports"
 )
@@ -38,7 +37,7 @@ func TestClientEventsIntegration(t *testing.T) {
 	clients := runtime.NewClientRegistry()
 	manager := transports.NewClientManager()
 	defer manager.Close()
-	server := httptest.NewServer(routes.New(store, runtime.NewHostRegistry(), clients, runtime.NewSessionRegistry(), nil, manager, ""))
+	server := httptest.NewServer(newIntegrationRouter(store, runtime.NewHostRegistry(), clients, runtime.NewSessionRegistry(), nil, manager, ""))
 	defer server.Close()
 	defer manager.Close()
 	get := func(headers []string) *http.Response {

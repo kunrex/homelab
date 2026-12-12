@@ -9,15 +9,17 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/kunrex/homelab/agents/src/models"
 	"github.com/kunrex/homelab/agents/src/persistance"
+	"github.com/kunrex/homelab/agents/src/routing"
 )
 
 // AdminController exposes persisted client configuration, never runtime presence or credentials.
 type AdminController struct {
-	store *persistance.DeviceStore
+	store    *persistance.DeviceStore
+	selector *routing.ClientSelector
 }
 
-func NewAdminController(store *persistance.DeviceStore) *AdminController {
-	return &AdminController{store: store}
+func NewAdminController(store *persistance.DeviceStore, selector *routing.ClientSelector) *AdminController {
+	return &AdminController{store: store, selector: selector}
 }
 
 // ListClients returns an explicit admin response using stable enrollment IDs.
@@ -60,6 +62,9 @@ func (c *AdminController) move(w http.ResponseWriter, r *http.Request, up bool) 
 			writeJSON(w, http.StatusServiceUnavailable, models.ErrorResponse{Error: "client priorities unavailable"})
 		}
 
+		return
+	}
+	if !refreshDestinations(w, r, c.selector) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

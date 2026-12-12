@@ -19,6 +19,24 @@ type ClientRegistry struct {
 	clients map[uuid.UUID]clientEntry
 }
 
+// ClientSnapshot contains no cached capabilities or persistent identity in its value.
+type ClientSnapshot struct {
+	ClientID  string
+	Available bool
+}
+
+// Snapshot returns an independent copy keyed by internal enrollment identity.
+func (r *ClientRegistry) Snapshot() map[uuid.UUID]ClientSnapshot {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	result := make(map[uuid.UUID]ClientSnapshot, len(r.clients))
+	for id, entry := range r.clients {
+		result[id] = ClientSnapshot{ClientID: entry.id, Available: entry.available}
+	}
+
+	return result
+}
+
 func NewClientRegistry() *ClientRegistry {
 	return &ClientRegistry{clients: make(map[uuid.UUID]clientEntry)}
 }

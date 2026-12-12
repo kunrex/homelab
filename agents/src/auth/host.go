@@ -88,9 +88,24 @@ func (h Identity) UpdateSessionState(sessions *runtime.SessionRegistry, id, stat
 	return sessions.UpdateState(h.enrollmentID, id, state)
 }
 
+// UpdateAttachedSessionState updates only this enrollment's session with its exact active lease.
+func (h Identity) UpdateAttachedSessionState(sessions *runtime.SessionRegistry, id string, lease *runtime.SessionLease, state string) (models.Session, error) {
+	return sessions.UpdateAttachedState(h.enrollmentID, id, lease, state)
+}
+
+// AttachSession reserves a connection only for this authenticated enrollment.
+func (h Identity) AttachSession(sessions *runtime.SessionRegistry, id string) (*runtime.SessionLease, error) {
+	return sessions.Attach(h.enrollmentID, id)
+}
+
 // UnregisterSession removes only sessions owned by this authenticated enrollment.
 func (h Identity) UnregisterSession(sessions *runtime.SessionRegistry, id string) bool {
 	return sessions.Unregister(h.enrollmentID, id)
+}
+
+// EnsureClient exposes the runtime identity without changing explicit availability.
+func (c Identity) EnsureClient(clients *runtime.ClientRegistry) models.ClientAvailability {
+	return clients.EnsureClient(c.enrollmentID, c.name, c.capabilities)
 }
 
 // ReportAvailability exposes only the public runtime client and its current capabilities.

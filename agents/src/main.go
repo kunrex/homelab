@@ -8,6 +8,7 @@ import (
 	"github.com/kunrex/homelab/agents/src/persistance"
 	"github.com/kunrex/homelab/agents/src/routes"
 	"github.com/kunrex/homelab/agents/src/runtime"
+	"github.com/kunrex/homelab/agents/src/transports"
 )
 
 func main() {
@@ -28,5 +29,11 @@ func run() error {
 	}
 	defer pool.Close()
 
-	return http.ListenAndServe(":8080", routes.New(persistance.NewDeviceStore(pool), runtime.NewHostRegistry(), runtime.NewClientRegistry(), runtime.NewSessionRegistry(), config.AdminToken))
+	sessions := runtime.NewSessionRegistry()
+	agents := transports.NewAgentManager(sessions)
+	defer agents.Close()
+	frontends := transports.NewClientManager()
+	defer frontends.Close()
+
+	return http.ListenAndServe(":8080", routes.New(persistance.NewDeviceStore(pool), runtime.NewHostRegistry(), runtime.NewClientRegistry(), sessions, agents, frontends, config.AdminToken))
 }

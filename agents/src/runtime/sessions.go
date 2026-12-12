@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"context"
 	"errors"
 	"sync"
 	"time"
@@ -10,6 +11,7 @@ import (
 )
 
 var (
+	ErrSessionAttached     = errors.New("session already attached")
 	ErrSessionNotFound     = errors.New("session not found")
 	ErrInvalidSessionState = errors.New("invalid session state update")
 )
@@ -21,12 +23,52 @@ type ownedSession struct {
 
 // SessionRegistry holds runtime-only sessions and private enrollment ownership, without expiry.
 type SessionRegistry struct {
-	mu       sync.Mutex
-	sessions map[string]ownedSession
+	mu          sync.Mutex
+	sessions    map[string]ownedSession
+	attachments map[string]*SessionLease
 }
 
 func NewSessionRegistry() *SessionRegistry {
-	return &SessionRegistry{sessions: make(map[string]ownedSession)}
+	return &SessionRegistry{sessions: make(map[string]ownedSession), attachments: make(map[string]*SessionLease)}
+}
+
+// SessionLease reserves one connection without coupling runtime to networking.
+// Release is idempotent; Context is cancelled on release or session removal.
+type SessionLease struct {
+	Context context.Context
+	release func()
+	cancel  context.CancelFunc
+}
+
+func (l *SessionLease) Release() {
+	l.release()
+}
+
+// Attach atomically checks ownership and reserves the session's only connection.
+func (r *SessionRegistry) Attach(owner uuid.UUID, id string) (*SessionLease, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	entry, exists := r.sessions[id]
+	if !exists || entry.owner != owner {
+		return nil, ErrSessionNotFound
+	}
+	if r.attachments[id] != nil {
+		return nil, ErrSessionAttached
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	lease := &SessionLease{Context: ctx, cancel: cancel}
+	lease.release = func() {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if r.attachments[id] == lease {
+			delete(r.attachments, id)
+		}
+		cancel()
+	}
+	r.attachments[id] = lease
+
+	return lease, nil
 }
 
 // Register creates a distinct idle session even for the same host and agent.
@@ -42,6 +84,19 @@ func (r *SessionRegistry) Register(owner uuid.UUID, hostID, agent string) models
 
 // UpdateState changes only state and server UTC update time for the exact enrollment owner.
 func (r *SessionRegistry) UpdateState(owner uuid.UUID, id, update string) (models.Session, error) {
+	return r.updateState(owner, id, nil, update)
+}
+
+// UpdateAttachedState requires the exact active lease as well as enrollment ownership.
+func (r *SessionRegistry) UpdateAttachedState(owner uuid.UUID, id string, lease *SessionLease, update string) (models.Session, error) {
+	if lease == nil {
+		return models.Session{}, ErrSessionNotFound
+	}
+
+	return r.updateState(owner, id, lease, update)
+}
+
+func (r *SessionRegistry) updateState(owner uuid.UUID, id string, lease *SessionLease, update string) (models.Session, error) {
 	var state models.AgentState
 	switch update {
 	case "working":
@@ -56,7 +111,9 @@ func (r *SessionRegistry) UpdateState(owner uuid.UUID, id, update string) (model
 
 	r.mu.Lock()
 	entry, exists := r.sessions[id]
-	if !exists || entry.owner != owner {
+	// Release and Unregister cancel under this same lock, so a retired reader
+	// cannot mutate state after its reservation has been released or replaced.
+	if !exists || entry.owner != owner || (lease != nil && (r.attachments[id] != lease || lease.Context.Err() != nil)) {
 		r.mu.Unlock()
 
 		return models.Session{}, ErrSessionNotFound
@@ -87,6 +144,11 @@ func (r *SessionRegistry) Unregister(owner uuid.UUID, id string) bool {
 		return false
 	}
 	delete(r.sessions, id)
+	if lease := r.attachments[id]; lease != nil {
+		// Release also locks the registry, so cancel directly while holding this lock.
+		delete(r.attachments, id)
+		lease.cancel()
+	}
 
 	return true
 }

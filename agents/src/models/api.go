@@ -79,6 +79,35 @@ type SessionResponse struct {
 	UpdatedAt time.Time  `json:"updated_at"`
 }
 
+// AgentSocketRequest is one text message (at most 4 KiB). ID is a nonempty,
+// trimmed correlation label, not necessarily a UUID. state_update accepts only
+// working/needs_input; completed must omit state and ends this connection.
+type AgentSocketRequest struct {
+	ID    string  `json:"id"`
+	Type  string  `json:"type"`
+	State *string `json:"state,omitempty"`
+}
+
+// AgentSocketAck confirms the update; completed returns idle before normal close.
+// This is not a human-response delivery receipt or a turn-completed event.
+type AgentSocketAck struct {
+	Type    string          `json:"type"`
+	ID      string          `json:"id"`
+	Session SessionResponse `json:"session"`
+}
+
+// AgentSocketError rejects a message without changing state or ending the loop.
+type AgentSocketError struct {
+	Type  string `json:"type"`
+	ID    string `json:"id,omitempty"`
+	Error string `json:"error"`
+}
+
+// ClientConnectedEvent is the initial SSE handshake, not a replayable event.
+type ClientConnectedEvent struct {
+	ClientID string `json:"client_id"`
+}
+
 type ErrorResponse struct {
 	Error string `json:"error"`
 }

@@ -15,13 +15,17 @@ import (
 	"github.com/kunrex/homelab/agents/src/persistance"
 	"github.com/kunrex/homelab/agents/src/routes"
 	"github.com/kunrex/homelab/agents/src/runtime"
+	"github.com/kunrex/homelab/agents/src/transports"
 )
 
 func TestSessionEndpointsIntegration(t *testing.T) {
 	pool := integrationPool(t)
 	store := persistance.NewDeviceStore(pool)
 	hosts := runtime.NewHostRegistry()
-	handler := routes.New(store, hosts, runtime.NewClientRegistry(), runtime.NewSessionRegistry(), "")
+	sessions := runtime.NewSessionRegistry()
+	manager := transports.NewAgentManager(sessions)
+	t.Cleanup(manager.Close)
+	handler := routes.New(store, hosts, runtime.NewClientRegistry(), sessions, manager, nil, "")
 	request := func(method, path, body, credential string, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -167,7 +171,11 @@ func TestSessionEndpointsIntegration(t *testing.T) {
 	request(http.MethodPatch, "/sessions/"+a.ID+"/state", `{"state":"completed"}`, first, http.StatusNotFound)
 	request(http.MethodDelete, "/sessions/"+foreign.ID, "", second, http.StatusNoContent)
 	// Replacing only the session registry clears sessions without clearing hosts or credentials.
-	handler = routes.New(store, hosts, runtime.NewClientRegistry(), runtime.NewSessionRegistry(), "")
+	manager.Close()
+	sessions = runtime.NewSessionRegistry()
+	manager = transports.NewAgentManager(sessions)
+	t.Cleanup(manager.Close)
+	handler = routes.New(store, hosts, runtime.NewClientRegistry(), sessions, manager, nil, "")
 	request(http.MethodDelete, "/sessions/"+b.ID, "", first, http.StatusNotFound)
 	if fresh := register(first); fresh.HostID != a.HostID || fresh.ID == b.ID {
 		t.Fatal("session restart changed host identity or reused session identity")

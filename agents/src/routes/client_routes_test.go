@@ -11,7 +11,7 @@ import (
 
 func TestRegisterClient(t *testing.T) {
 	mux := chi.NewRouter()
-	RegisterClient(mux, nil, runtime.NewClientRegistry())
+	RegisterClient(mux, nil, runtime.NewClientRegistry(), nil)
 	for _, test := range []struct {
 		method string
 		path   string
@@ -19,6 +19,8 @@ func TestRegisterClient(t *testing.T) {
 	}{
 		{http.MethodPost, "/clients/register", http.StatusBadRequest},
 		{http.MethodPost, "/clients/availability", http.StatusUnauthorized},
+		{http.MethodGet, "/clients/events", http.StatusUnauthorized},
+		{http.MethodPost, "/clients/events", http.StatusMethodNotAllowed},
 		{http.MethodPatch, "/clients/capabilities", http.StatusUnauthorized},
 		{http.MethodGet, "/clients/register", http.StatusMethodNotAllowed},
 		{http.MethodGet, "/clients/availability", http.StatusMethodNotAllowed},

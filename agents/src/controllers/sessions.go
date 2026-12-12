@@ -11,6 +11,7 @@ import (
 	"github.com/kunrex/homelab/agents/src/models"
 	"github.com/kunrex/homelab/agents/src/persistance"
 	"github.com/kunrex/homelab/agents/src/runtime"
+	"github.com/kunrex/homelab/agents/src/transports"
 )
 
 // SessionController handles host-owned runtime session registration, state updates, and removal.
@@ -18,10 +19,11 @@ type SessionController struct {
 	store    *persistance.DeviceStore
 	hosts    *runtime.HostRegistry
 	sessions *runtime.SessionRegistry
+	agents   *transports.AgentManager
 }
 
-func NewSessionController(store *persistance.DeviceStore, hosts *runtime.HostRegistry, sessions *runtime.SessionRegistry) *SessionController {
-	return &SessionController{store: store, hosts: hosts, sessions: sessions}
+func NewSessionController(store *persistance.DeviceStore, hosts *runtime.HostRegistry, sessions *runtime.SessionRegistry, manager *transports.AgentManager) *SessionController {
+	return &SessionController{store: store, hosts: hosts, sessions: sessions, agents: manager}
 }
 
 // authenticate checks the persisted host role before parsing session IDs or payloads.

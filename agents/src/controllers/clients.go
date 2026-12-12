@@ -10,16 +10,46 @@ import (
 	"github.com/kunrex/homelab/agents/src/models"
 	"github.com/kunrex/homelab/agents/src/persistance"
 	"github.com/kunrex/homelab/agents/src/runtime"
+	"github.com/kunrex/homelab/agents/src/transports"
 )
 
 // ClientController handles trusted enrollment, runtime availability, and capability replacement.
 type ClientController struct {
 	store   *persistance.DeviceStore
 	clients *runtime.ClientRegistry
+	events  *transports.ClientManager
 }
 
-func NewClientController(store *persistance.DeviceStore, clients *runtime.ClientRegistry) *ClientController {
-	return &ClientController{store: store, clients: clients}
+func NewClientController(store *persistance.DeviceStore, clients *runtime.ClientRegistry, events *transports.ClientManager) *ClientController {
+	return &ClientController{store: store, clients: clients, events: events}
+}
+
+// ClientEvents authenticates each connection; identity is never taken from URLs.
+// The handler stays active until transport streaming has completely stopped.
+func (c *ClientController) ClientEvents(w http.ResponseWriter, r *http.Request) {
+	identity, ok := c.authenticate(w, r)
+	if !ok {
+		return
+	}
+	c.serveClientEvents(w, r, identity)
+}
+
+func (c *ClientController) serveClientEvents(w http.ResponseWriter, r *http.Request, identity auth.Identity) {
+	if _, ok := w.(http.Flusher); !ok {
+		writeJSON(w, http.StatusInternalServerError, models.ErrorResponse{Error: "client streaming unavailable"})
+
+		return
+	}
+	client := identity.EnsureClient(c.clients)
+	subscription, err := c.events.Subscribe(client.ID)
+	if err != nil {
+		writeJSON(w, http.StatusServiceUnavailable, models.ErrorResponse{Error: "client streaming unavailable"})
+
+		return
+	}
+	defer subscription.Close()
+	// Once streaming begins, an I/O error must not append a JSON response.
+	_ = subscription.Serve(r.Context(), w)
 }
 
 // RegisterClient issues a credential once, persisting only its hash and enrollment configuration.

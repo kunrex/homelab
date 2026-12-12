@@ -36,7 +36,7 @@ func TestRegisterAdmin(t *testing.T) {
 		}
 	}
 	// New must wire the admin routes even when access is disabled (no DB touched).
-	handler := New(nil, runtime.NewHostRegistry(), runtime.NewClientRegistry(), runtime.NewSessionRegistry(), "")
+	handler := New(nil, runtime.NewHostRegistry(), runtime.NewClientRegistry(), runtime.NewSessionRegistry(), nil, nil, "")
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, "/admin/clients", nil)
 	r.Header.Set("Authorization", "Bearer admin-secret")

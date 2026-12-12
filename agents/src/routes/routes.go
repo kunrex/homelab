@@ -8,15 +8,16 @@ import (
 	"github.com/kunrex/homelab/agents/src/controllers"
 	"github.com/kunrex/homelab/agents/src/persistance"
 	"github.com/kunrex/homelab/agents/src/runtime"
+	"github.com/kunrex/homelab/agents/src/transports"
 )
 
 // New constructs the router and registers its endpoints.
-func New(store *persistance.DeviceStore, hosts *runtime.HostRegistry, clients *runtime.ClientRegistry, sessions *runtime.SessionRegistry, adminToken string) http.Handler {
+func New(store *persistance.DeviceStore, hosts *runtime.HostRegistry, clients *runtime.ClientRegistry, sessions *runtime.SessionRegistry, agents *transports.AgentManager, frontends *transports.ClientManager, adminToken string) http.Handler {
 	mux := chi.NewRouter()
 	RegisterHealth(mux)
 	RegisterHost(mux, store, hosts)
-	RegisterClient(mux, store, clients)
-	RegisterSession(mux, store, hosts, sessions)
+	RegisterClient(mux, store, clients, frontends)
+	RegisterSession(mux, store, hosts, sessions, agents)
 	RegisterAdmin(mux, store, adminToken)
 
 	return mux

@@ -56,7 +56,13 @@
   id/host_id/agent/state/summary/updated_at, initially idle/empty/server UTC) and `DELETE /sessions/{session_id}`
   (host Bearer; 204 once, invalid UUID 400, unknown/removed/wrong owner 404). Every registration gets a distinct
   UUIDv4. Runtime-only sessions privately retain persistent enrollment ownership; public host IDs cannot authorize
-  removal. No session DB storage/migrations, expiry, activity-driven removal, list/state/event endpoints, or SSE yet.
+  removal or updates. `PATCH /sessions/{session_id}/state` accepts only working/completed/needs_input; stores
+  working/idle/needs_input respectively and returns 200 with the full SessionResponse and fresh server UTC updated_at.
+  Strict required string body rejects extra fields, trailing values, and bodies over 4 KiB (400); invalid UUID is 400,
+  unknown/removed/wrong owner is 404. Updates preserve identity/summary and host activity. Repeated updates are allowed.
+  Domain states retain idle/paused; needs_action is replaced by needs_input. The needs_input handler is a TODO no-op:
+  state updates now, but outstanding requests/notification delivery and turn_completed events are not implemented.
+  No session DB storage/migrations, expiry, activity-driven removal, list/event endpoints, or SSE yet.
   Authentication precedes validation; invalid/missing/client credentials are 401, DB authentication failures generic 503.
 - Migration 3 creates `client_priorities` with exactly `id` (BIGINT identity PK), `priority` (unique nonnegative BIGINT),
   and `device_ref` (UUID FK devices, cascading delete). Deliberately NO unique constraint on `device_ref`.

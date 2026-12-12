@@ -22,10 +22,10 @@ type Host struct {
 type AgentState string
 
 const (
-	StateWorking     AgentState = "working"
-	StateIdle        AgentState = "idle"
-	StatePaused      AgentState = "paused"
-	StateNeedsAction AgentState = "needs_action"
+	StateWorking    AgentState = "working"
+	StateIdle       AgentState = "idle"
+	StatePaused     AgentState = "paused"
+	StateNeedsInput AgentState = "needs_input"
 )
 
 type Session struct {

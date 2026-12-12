@@ -13,7 +13,7 @@ import (
 	"github.com/kunrex/homelab/agents/src/runtime"
 )
 
-// SessionController handles host-owned runtime session registration and removal.
+// SessionController handles host-owned runtime session registration, state updates, and removal.
 type SessionController struct {
 	store    *persistance.DeviceStore
 	hosts    *runtime.HostRegistry
@@ -63,7 +63,43 @@ func (c *SessionController) registerSession(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	session := identity.RegisterSession(c.hosts, c.sessions, strings.TrimSpace(request.Agent))
-	writeJSON(w, http.StatusCreated, models.SessionResponse{ID: session.ID, HostID: session.HostID, Agent: session.Agent, State: session.State, Summary: session.Summary, UpdatedAt: session.UpdatedAt})
+	writeJSON(w, http.StatusCreated, sessionResponse(session))
+}
+
+func sessionResponse(session models.Session) models.SessionResponse {
+	return models.SessionResponse{ID: session.ID, HostID: session.HostID, Agent: session.Agent, State: session.State, Summary: session.Summary, UpdatedAt: session.UpdatedAt}
+}
+
+// UpdateSessionState authenticates before parsing the ID and strict state update payload.
+func (c *SessionController) UpdateSessionState(w http.ResponseWriter, r *http.Request) {
+	identity, ok := c.authenticate(w, r)
+	if !ok {
+		return
+	}
+	id, err := uuid.Parse(chi.URLParam(r, "session_id"))
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, models.ErrorResponse{Error: "invalid session ID"})
+
+		return
+	}
+	var request models.UpdateSessionStateRequest
+	if err := decodeJSON(w, r, &request); err != nil || request.State == "" {
+		writeJSON(w, http.StatusBadRequest, models.ErrorResponse{Error: "invalid session state update"})
+
+		return
+	}
+	session, err := identity.UpdateSessionState(c.sessions, id.String(), request.State)
+	if errors.Is(err, runtime.ErrInvalidSessionState) {
+		writeJSON(w, http.StatusBadRequest, models.ErrorResponse{Error: "invalid session state update"})
+
+		return
+	}
+	if errors.Is(err, runtime.ErrSessionNotFound) {
+		writeJSON(w, http.StatusNotFound, models.ErrorResponse{Error: "session not found"})
+
+		return
+	}
+	writeJSON(w, http.StatusOK, sessionResponse(session))
 }
 
 // UnregisterSession ignores the body and does not reveal whether another host owns the ID.

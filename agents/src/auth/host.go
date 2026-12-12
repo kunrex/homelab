@@ -83,6 +83,11 @@ func (h Identity) RegisterSession(hosts *runtime.HostRegistry, sessions *runtime
 	return sessions.Register(h.enrollmentID, host.ID, agent)
 }
 
+// UpdateSessionState updates only sessions owned by this authenticated enrollment.
+func (h Identity) UpdateSessionState(sessions *runtime.SessionRegistry, id, state string) (models.Session, error) {
+	return sessions.UpdateState(h.enrollmentID, id, state)
+}
+
 // UnregisterSession removes only sessions owned by this authenticated enrollment.
 func (h Identity) UnregisterSession(sessions *runtime.SessionRegistry, id string) bool {
 	return sessions.Unregister(h.enrollmentID, id)

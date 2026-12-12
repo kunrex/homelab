@@ -38,7 +38,7 @@ func TestSessionRegistrationExplicitResponse(t *testing.T) {
 
 func TestSessionHandlersAuthenticateFirst(t *testing.T) {
 	controller := NewSessionController(nil, runtime.NewHostRegistry(), runtime.NewSessionRegistry())
-	for _, handler := range []http.HandlerFunc{controller.RegisterSession, controller.UnregisterSession} {
+	for _, handler := range []http.HandlerFunc{controller.RegisterSession, controller.UnregisterSession, controller.UpdateSessionState} {
 		for _, headers := range [][]string{nil, {"Basic foo"}, {"Bearer invalid"}, {"Bearer d9428888-122b-4aab-8e96-123456789abc", "Bearer d9428888-122b-4aab-8e96-123456789abc"}} {
 			r := httptest.NewRequest(http.MethodPost, "/sessions/invalid", strings.NewReader("not json"))
 			for _, header := range headers {

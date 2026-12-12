@@ -1,6 +1,6 @@
 # Agent Hub — Go Handoff
 
-Authoritative design incorporating approved host and client enrollment: shared persistent device credentials/roles, persistent client capability replacement, and ephemeral runtime host activity/client availability. These APIs, runtime-only session registration/unregistration, persistent client priority slots and token-protected priority administration, persistence initialization, and pure notification selection are implemented; further session interactions, browser login, delivery, and connection/session-view presence below remain future work. This supersedes earlier persistent-public-ID, JWT, and heartbeat proposals.
+Authoritative design incorporating approved host and client enrollment: shared persistent device credentials/roles, persistent client capability replacement, and ephemeral runtime host activity/client availability. These APIs, runtime-only session registration/unregistration and state updates, persistent client priority slots and token-protected priority administration, persistence initialization, and pure notification selection are implemented; further session interactions, browser login, delivery, and connection/session-view presence below remain future work. This supersedes earlier persistent-public-ID, JWT, and heartbeat proposals.
 
 ## 1. Purpose and boundaries
 
@@ -38,7 +38,7 @@ const (
     StateWorking     AgentState = "working"
     StateIdle        AgentState = "idle"
     StatePaused      AgentState = "paused"
-    StateNeedsAction AgentState = "needs_action"
+    StateNeedsInput  AgentState = "needs_input"
 )
 
 type Session struct {
@@ -61,7 +61,9 @@ Implemented endpoints:
 - `POST /sessions/register {"agent":"pi"}` with host Bearer credential → `201 {"id":"<session UUIDv4>","host_id":"<runtime host UUIDv4>","agent":"pi","state":"idle","summary":"","updated_at":"<server UTC time>"}`. Agent is trimmed and nonempty; strict JSON decoding rejects unknown fields, multiple values, and bodies over 4 KiB. Every call creates a distinct session even for the same host/agent. Identity is derived only from the host credential.
 - `DELETE /sessions/{session_id}` with host Bearer credential → 204 with no response body. No request body is required or parsed. Invalid UUID → 400; unknown, already removed, and another host's session all return the same 404. Authentication runs first: missing/invalid/unknown/client credentials → 401; database authentication failure → generic 503.
 
-Sessions live only in a concurrency-safe in-memory registry, with private ownership keyed by persistent enrollment UUID and public `host_id` using the runtime host ID. No session storage/migration, expiration, credential, transport binding, list endpoint, state updates, notifications, WebSocket, or frontend SSE is implemented. Explicit host inactivity does not remove sessions. Hub restart clears all sessions; further interaction/durable ownership design remains future work.
+- `PATCH /sessions/{session_id}/state {"state":"working"|"completed"|"needs_input"}` with the owning host Bearer credential → 200 with the full six-field session response and fresh server UTC `updated_at`. Inputs map to stored `working`, `idle`, and `needs_input`, respectively; `completed` is an update, not a stored state. Repeated updates are allowed, with no transition graph. Only state/time change; identity, agent, summary, and host activity are preserved. Missing/null/non-string/unknown states (including `idle`, `paused`, and the old `needs_action`), extra fields, trailing JSON, and bodies over 4 KiB return 400. Invalid UUID → 400; unknown/removed/foreign sessions → 404. Authentication precedes ID/body validation with the same 401/503 rules as removal. The `needs_input` handler is an explicit TODO no-op: it updates state but creates no outstanding request or notification delivery.
+
+Sessions live only in a concurrency-safe in-memory registry, with private ownership keyed by persistent enrollment UUID and public `host_id` using the runtime host ID. No session storage/migration, expiration, credential, transport binding, list endpoint, notifications, WebSocket, or frontend SSE is implemented. Explicit host inactivity does not remove sessions. Hub restart clears all sessions; further interaction/durable ownership design remains future work.
 
 Active/inactive is explicit and held only in a concurrency-safe in-memory registry keyed by internal enrollment identity. No host heartbeats, TTL, automatic expiry, or inferred inactivity. A crashed/disconnected host can remain active until it explicitly reports inactive or the hub restarts. Host activity does not represent a live connection.
 
@@ -69,7 +71,7 @@ Active/inactive is explicit and held only in a concurrency-safe in-memory regist
 
 **Host liveness is not human presence.** A Mac may be running agents while locked or unattended.
 
-A completed agent turn emits a `turn_completed` event and leaves the session `idle`. It does not mean the session ended or can no longer accept interaction.
+A `completed` update currently leaves the session `idle` without emitting an event. A future completed-turn event pipeline will emit `turn_completed`; it is not implemented. It does not mean the session ended or can no longer accept interaction.
 
 ## 3. Requests, actions, and responses
 
@@ -393,7 +395,7 @@ The hub owns authorization, request-to-session mapping, selection, deduplication
 13. Routing distinguishes selected, suppressed, and unavailable outcomes.
 14. Two web tabs can report presence independently; closing one does not clear the other's active view, and neither creates a new preference entry.
 15. Frontend response status distinguishes hub acceptance from adapter-confirmed delivery; missing confirmation is not shown as delivered.
-16. A completed turn emits `turn_completed` and leaves the session idle.
+16. A completed update leaves the session idle; future `turn_completed` event emission is not implemented.
 
 ## Change summary from the original proposal
 
@@ -403,7 +405,7 @@ The hub owns authorization, request-to-session mapping, selection, deduplication
 - Replaced the `NotificationPolicy` wrapper with a notification-order slice.
 - Added Postgres persistence boundaries and restart semantics.
 - Replaced JWT access/renewal proposals with UUIDv4 host bearer secrets checked against stored SHA256 hashes on every request. Client device Bearer authentication is implemented; browser login remains future design.
-- Defined `turn_completed` as an event with an idle resulting session state.
+- Implemented working/completed/needs_input updates, with completed stored as idle and needs_input delivery a TODO no-op. Defined future `turn_completed` event emission, not implemented yet.
 - Added explicit routing outcomes and a shared web frontend with per-connection presence.
 - Added pending/answered/cancelled request lifecycle and frontend response-status feedback; crash-safe retries and exactly-once runtime effects remain outside v1.
 - No host expiry, refresh, JWT, or heartbeat implementation. Future browser login/connection binding, fine-grained flag semantics, durable session ownership across restart, and further transport reliability remain open.

@@ -112,11 +112,44 @@ func TestSessionEndpointsIntegration(t *testing.T) {
 	if foreign.HostID != otherHost.ID || foreign.HostID == a.HostID {
 		t.Fatal("duplicate host names shared session ownership/runtime identity")
 	}
+	update := func(input string, want models.AgentState) {
+		t.Helper()
+		time.Sleep(time.Millisecond)
+		before := time.Now().UTC()
+		w := request(http.MethodPatch, "/sessions/"+a.ID+"/state", `{"state":"`+input+`"}`, first, http.StatusOK)
+		var got models.SessionResponse
+		var fields map[string]any
+		if json.Unmarshal(w.Body.Bytes(), &got) != nil || json.Unmarshal(w.Body.Bytes(), &fields) != nil || len(fields) != 6 || got.State != want || got.UpdatedAt.Before(before) || got.UpdatedAt.After(time.Now().UTC()) || got.UpdatedAt.Location() != time.UTC || !got.UpdatedAt.After(a.UpdatedAt) {
+			t.Fatalf("unexpected state response: %s", w.Body.String())
+		}
+		preserved := got
+		preserved.State, preserved.UpdatedAt = a.State, a.UpdatedAt
+		if preserved != a {
+			t.Fatal("state update changed session identity or summary")
+		}
+		a = got
+	}
+	update("working", models.StateWorking)
+	update("needs_input", models.StateNeedsInput)
+	update("completed", models.StateIdle)
+	update("completed", models.StateIdle)
+	if host := hosts.EnsureHost(device.ID, device.Name); host.ID != a.HostID || !host.Active {
+		t.Fatal("state updates changed host activity or identity")
+	}
+	request(http.MethodPatch, "/sessions/"+a.ID+"/state", `{"state":"working"}`, second, http.StatusNotFound)
+	request(http.MethodPatch, "/sessions/"+foreign.ID+"/state", `{"state":"working"}`, first, http.StatusNotFound)
+	request(http.MethodPatch, "/sessions/"+uuid.NewString()+"/state", `{"state":"working"}`, first, http.StatusNotFound)
+	request(http.MethodPatch, "/sessions/not-a-uuid/state", `{"state":"working"}`, first, http.StatusBadRequest)
+	for _, body := range []string{"", "{", "null", "[]", `{}`, `{"state":null}`, `{"state":""}`, `{"state":true}`, `{"state":1}`, `{"state":{}}`, `{"state":[]}`, `{"state":"idle"}`, `{"state":"paused"}`, `{"state":"needs_action"}`, `{"state":"unknown"}`, `{"state":" working"}`, `{"state":"working","extra":true}`, `{"state":"working"} {}`, `{"state":"` + strings.Repeat("x", 4096) + `"}`, `{"state":"working"}` + strings.Repeat(" ", 4096)} {
+		request(http.MethodPatch, "/sessions/"+a.ID+"/state", body, first, http.StatusBadRequest)
+	}
 	request(http.MethodDelete, "/sessions/"+a.ID, "", second, http.StatusNotFound)
 	request(http.MethodDelete, "/sessions/"+foreign.ID, "", first, http.StatusNotFound)
 	for _, credential := range []string{"", "invalid", uuid.NewString(), client} {
 		request(http.MethodPost, "/sessions/register", "malformed", credential, http.StatusUnauthorized)
 		request(http.MethodDelete, "/sessions/not-a-uuid", "", credential, http.StatusUnauthorized)
+		request(http.MethodPatch, "/sessions/not-a-uuid/state", "malformed", credential, http.StatusUnauthorized)
+		request(http.MethodPatch, "/sessions/"+a.ID+"/state", "malformed", credential, http.StatusUnauthorized)
 	}
 	for _, body := range []string{`{}`, `{"agent":null}`, `{"agent":" "}`, `{"agent":false}`, `{"agent":"pi","host_id":"forged"}`, `{"agent":"pi"}` + strings.Repeat(" ", 4096)} {
 		request(http.MethodPost, "/sessions/register", body, first, http.StatusBadRequest)
@@ -125,8 +158,13 @@ func TestSessionEndpointsIntegration(t *testing.T) {
 	request(http.MethodDelete, "/sessions/"+uuid.NewString(), "", first, http.StatusNotFound)
 	// Inactivity does not remove sessions; DELETE ignores any body and succeeds once.
 	activity(first, false)
+	update("working", models.StateWorking)
+	if host := hosts.EnsureHost(device.ID, device.Name); host.Active {
+		t.Fatal("state update activated an inactive host")
+	}
 	request(http.MethodDelete, "/sessions/"+a.ID, "ignored, not JSON", first, http.StatusNoContent)
 	request(http.MethodDelete, "/sessions/"+a.ID, "", first, http.StatusNotFound)
+	request(http.MethodPatch, "/sessions/"+a.ID+"/state", `{"state":"completed"}`, first, http.StatusNotFound)
 	request(http.MethodDelete, "/sessions/"+foreign.ID, "", second, http.StatusNoContent)
 	// Replacing only the session registry clears sessions without clearing hosts or credentials.
 	handler = routes.New(store, hosts, runtime.NewClientRegistry(), runtime.NewSessionRegistry(), "")
@@ -135,7 +173,7 @@ func TestSessionEndpointsIntegration(t *testing.T) {
 		t.Fatal("session restart changed host identity or reused session identity")
 	}
 	pool.Close()
-	for _, endpoint := range []struct{ method, path, body string }{{http.MethodPost, "/sessions/register", `{"agent":"pi"}`}, {http.MethodDelete, "/sessions/" + c.ID, ""}} {
+	for _, endpoint := range []struct{ method, path, body string }{{http.MethodPost, "/sessions/register", `{"agent":"pi"}`}, {http.MethodDelete, "/sessions/" + c.ID, ""}, {http.MethodPatch, "/sessions/" + c.ID + "/state", "malformed"}} {
 		w := request(endpoint.method, endpoint.path, endpoint.body, first, http.StatusServiceUnavailable)
 		if w.Body.String() != "{\"error\":\"host authentication unavailable\"}\n" {
 			t.Fatal("database authentication failure must be generic")

@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -44,6 +45,76 @@ func TestSessionRegistryOwnershipAndLifecycle(t *testing.T) {
 	}
 	if restarted := NewSessionRegistry(); restarted.Unregister(owner, second.ID) || len(restarted.sessions) != 0 {
 		t.Fatal("new registry retained sessions")
+	}
+}
+
+func TestSessionStateUpdates(t *testing.T) {
+	registry := NewSessionRegistry()
+	owner := uuid.New()
+	initial := registry.Register(owner, "runtime-host", "pi")
+	// Nonempty summary must also survive every update.
+	entry := registry.sessions[initial.ID]
+	entry.session.Summary = "existing summary"
+	registry.sessions[initial.ID] = entry
+	previous := entry.session
+	for _, update := range []struct {
+		input string
+		want  models.AgentState
+	}{{"working", models.StateWorking}, {"needs_input", models.StateNeedsInput}, {"completed", models.StateIdle}, {"completed", models.StateIdle}} {
+		// Allow the wall clock to advance even on systems with microsecond precision.
+		time.Sleep(time.Millisecond)
+		before := time.Now().UTC()
+		got, err := registry.UpdateState(owner, initial.ID, update.input)
+		if err != nil || got.State != update.want || got.UpdatedAt.Before(before) || got.UpdatedAt.After(time.Now().UTC()) || got.UpdatedAt.Location() != time.UTC || !got.UpdatedAt.After(previous.UpdatedAt) {
+			t.Fatalf("update %q: %+v, %v", update.input, got, err)
+		}
+		preserved := got
+		preserved.State, preserved.UpdatedAt = previous.State, previous.UpdatedAt
+		if preserved != previous || registry.sessions[initial.ID].session != got {
+			t.Fatal("update changed identity/summary or did not store the response")
+		}
+		previous = got
+	}
+	for _, update := range []string{"", "idle", "paused", "needs_action", "unknown", " working", "Completed"} {
+		if _, err := registry.UpdateState(owner, initial.ID, update); !errors.Is(err, ErrInvalidSessionState) || registry.sessions[initial.ID].session != previous {
+			t.Fatalf("invalid update %q changed session or returned %v", update, err)
+		}
+	}
+	for _, target := range []struct {
+		owner uuid.UUID
+		id    string
+	}{{uuid.New(), initial.ID}, {owner, uuid.NewString()}} {
+		if _, err := registry.UpdateState(target.owner, target.id, "working"); !errors.Is(err, ErrSessionNotFound) || registry.sessions[initial.ID].session != previous {
+			t.Fatal("missing/foreign update must return not found without mutation")
+		}
+	}
+	registry.Unregister(owner, initial.ID)
+	if _, err := registry.UpdateState(owner, initial.ID, "working"); !errors.Is(err, ErrSessionNotFound) {
+		t.Fatal("deleted session was updated")
+	}
+}
+
+func TestSessionConcurrentUpdatesAndRemoval(t *testing.T) {
+	registry := NewSessionRegistry()
+	owner, other := uuid.New(), uuid.New()
+	session := registry.Register(owner, "host", "pi")
+	var wg sync.WaitGroup
+	for range 100 {
+		for _, update := range []string{"working", "completed", "needs_input"} {
+			wg.Go(func() {
+				if _, err := registry.UpdateState(owner, session.ID, update); err != nil && !errors.Is(err, ErrSessionNotFound) {
+					t.Errorf("concurrent update: %v", err)
+				}
+				if _, err := registry.UpdateState(other, session.ID, update); !errors.Is(err, ErrSessionNotFound) {
+					t.Error("foreign update succeeded")
+				}
+			})
+		}
+		wg.Go(func() { registry.Unregister(owner, session.ID) })
+	}
+	wg.Wait()
+	if len(registry.sessions) != 0 {
+		t.Fatal("updates resurrected deleted session")
 	}
 }
 

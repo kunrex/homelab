@@ -65,6 +65,10 @@ type RegisterSessionRequest struct {
 	Agent string `json:"agent"`
 }
 
+type UpdateSessionStateRequest struct {
+	State string `json:"state"`
+}
+
 // SessionResponse works on runtime data
 type SessionResponse struct {
 	ID        string     `json:"id"`

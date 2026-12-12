@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="artifact-kind" content="markdown">
-<meta name="artifact-generated" content="1797061714712">
+<meta name="artifact-generated" content="1797063205298">
 <meta name="artifact-project" content="/Users/kunalkashyap/Homelab/agents">
 <title>Agent Hub — Go Abstractions for Review</title>
 <style data-base>:root { color-scheme: light dark;
@@ -149,10 +149,10 @@ input[type="checkbox"] { accent-color: var(--accent); margin-right: .4em; }
 <header class="artifact-header">
 <h1>Agent Hub — Go Abstractions for Review</h1>
 <span class="artifact-badge">markdown</span>
-<span class="artifact-meta">2026-12-12 07:48:34</span>
+<span class="artifact-meta">2026-12-12 08:13:25</span>
 </header>
 <h1>Agent Hub — Go Handoff</h1>
-<p>Authoritative design incorporating approved host and client enrollment: shared persistent device credentials/roles, persistent client capability replacement, and ephemeral runtime host activity/client availability. These APIs, runtime-only session registration/unregistration, persistent client priority slots and token-protected priority administration, persistence initialization, and pure notification selection are implemented; further session interactions, browser login, delivery, and connection/session-view presence below remain future work. This supersedes earlier persistent-public-ID, JWT, and heartbeat proposals.</p>
+<p>Authoritative design incorporating approved host and client enrollment: shared persistent device credentials/roles, persistent client capability replacement, and ephemeral runtime host activity/client availability. These APIs, runtime-only session registration/unregistration and state updates, persistent client priority slots and token-protected priority administration, persistence initialization, and pure notification selection are implemented; further session interactions, browser login, delivery, and connection/session-view presence below remain future work. This supersedes earlier persistent-public-ID, JWT, and heartbeat proposals.</p>
 <h2>1. Purpose and boundaries</h2>
 <p>A communication layer between a human and agents already running across hosts—not an agent orchestrator.</p>
 <ul>
@@ -184,7 +184,7 @@ input[type="checkbox"] { accent-color: var(--accent); margin-right: .4em; }
     StateWorking     AgentState = <span class="hljs-string">&quot;working&quot;</span>
     StateIdle        AgentState = <span class="hljs-string">&quot;idle&quot;</span>
     StatePaused      AgentState = <span class="hljs-string">&quot;paused&quot;</span>
-    StateNeedsAction AgentState = <span class="hljs-string">&quot;needs_action&quot;</span>
+    StateNeedsInput  AgentState = <span class="hljs-string">&quot;needs_input&quot;</span>
 )
 
 <span class="hljs-keyword">type</span> Session <span class="hljs-keyword">struct</span> {
@@ -205,12 +205,14 @@ input[type="checkbox"] { accent-color: var(--accent); margin-right: .4em; }
 </li>
 <li><p><code>DELETE /sessions/{session_id}</code> with host Bearer credential → 204 with no response body. No request body is required or parsed. Invalid UUID → 400; unknown, already removed, and another host&#39;s session all return the same 404. Authentication runs first: missing/invalid/unknown/client credentials → 401; database authentication failure → generic 503.</p>
 </li>
+<li><p><code>PATCH /sessions/{session_id}/state {&quot;state&quot;:&quot;working&quot;|&quot;completed&quot;|&quot;needs_input&quot;}</code> with the owning host Bearer credential → 200 with the full six-field session response and fresh server UTC <code>updated_at</code>. Inputs map to stored <code>working</code>, <code>idle</code>, and <code>needs_input</code>, respectively; <code>completed</code> is an update, not a stored state. Repeated updates are allowed, with no transition graph. Only state/time change; identity, agent, summary, and host activity are preserved. Missing/null/non-string/unknown states (including <code>idle</code>, <code>paused</code>, and the old <code>needs_action</code>), extra fields, trailing JSON, and bodies over 4 KiB return 400. Invalid UUID → 400; unknown/removed/foreign sessions → 404. Authentication precedes ID/body validation with the same 401/503 rules as removal. The <code>needs_input</code> handler is an explicit TODO no-op: it updates state but creates no outstanding request or notification delivery.</p>
+</li>
 </ul>
-<p>Sessions live only in a concurrency-safe in-memory registry, with private ownership keyed by persistent enrollment UUID and public <code>host_id</code> using the runtime host ID. No session storage/migration, expiration, credential, transport binding, list endpoint, state updates, notifications, WebSocket, or frontend SSE is implemented. Explicit host inactivity does not remove sessions. Hub restart clears all sessions; further interaction/durable ownership design remains future work.</p>
+<p>Sessions live only in a concurrency-safe in-memory registry, with private ownership keyed by persistent enrollment UUID and public <code>host_id</code> using the runtime host ID. No session storage/migration, expiration, credential, transport binding, list endpoint, notifications, WebSocket, or frontend SSE is implemented. Explicit host inactivity does not remove sessions. Hub restart clears all sessions; further interaction/durable ownership design remains future work.</p>
 <p>Active/inactive is explicit and held only in a concurrency-safe in-memory registry keyed by internal enrollment identity. No host heartbeats, TTL, automatic expiry, or inferred inactivity. A crashed/disconnected host can remain active until it explicitly reports inactive or the hub restarts. Host activity does not represent a live connection.</p>
 <p><strong>tmux is the agent session environment attached to a host, not a frontend client or notification destination.</strong> No tmux client implementation is planned here.</p>
 <p><strong>Host liveness is not human presence.</strong> A Mac may be running agents while locked or unattended.</p>
-<p>A completed agent turn emits a <code>turn_completed</code> event and leaves the session <code>idle</code>. It does not mean the session ended or can no longer accept interaction.</p>
+<p>A <code>completed</code> update currently leaves the session <code>idle</code> without emitting an event. A future completed-turn event pipeline will emit <code>turn_completed</code>; it is not implemented. It does not mean the session ended or can no longer accept interaction.</p>
 <h2>3. Requests, actions, and responses</h2>
 <pre><code class="hljs language-go"><span class="hljs-keyword">type</span> Action <span class="hljs-keyword">struct</span> {
     ID     <span class="hljs-type">string</span>          <span class="hljs-string">`json:&quot;id&quot;`</span>
@@ -452,7 +454,7 @@ Hub → Postgres: internal device identities, roles, credential hashes, client c
 <li>Routing distinguishes selected, suppressed, and unavailable outcomes.</li>
 <li>Two web tabs can report presence independently; closing one does not clear the other&#39;s active view, and neither creates a new preference entry.</li>
 <li>Frontend response status distinguishes hub acceptance from adapter-confirmed delivery; missing confirmation is not shown as delivered.</li>
-<li>A completed turn emits <code>turn_completed</code> and leaves the session idle.</li>
+<li>A completed update leaves the session idle; future <code>turn_completed</code> event emission is not implemented.</li>
 </ol>
 <h2>Change summary from the original proposal</h2>
 <ul>
@@ -462,7 +464,7 @@ Hub → Postgres: internal device identities, roles, credential hashes, client c
 <li>Replaced the <code>NotificationPolicy</code> wrapper with a notification-order slice.</li>
 <li>Added Postgres persistence boundaries and restart semantics.</li>
 <li>Replaced JWT access/renewal proposals with UUIDv4 host bearer secrets checked against stored SHA256 hashes on every request. Client device Bearer authentication is implemented; browser login remains future design.</li>
-<li>Defined <code>turn_completed</code> as an event with an idle resulting session state.</li>
+<li>Implemented working/completed/needs_input updates, with completed stored as idle and needs_input delivery a TODO no-op. Defined future <code>turn_completed</code> event emission, not implemented yet.</li>
 <li>Added explicit routing outcomes and a shared web frontend with per-connection presence.</li>
 <li>Added pending/answered/cancelled request lifecycle and frontend response-status feedback; crash-safe retries and exactly-once runtime effects remain outside v1.</li>
 <li>No host expiry, refresh, JWT, or heartbeat implementation. Future browser login/connection binding, fine-grained flag semantics, durable session ownership across restart, and further transport reliability remain open.</li>

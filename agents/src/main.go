@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/kunrex/homelab/agents/src/env"
+	"github.com/kunrex/homelab/agents/src/interactions"
 	"github.com/kunrex/homelab/agents/src/persistance"
 	"github.com/kunrex/homelab/agents/src/routes"
 	"github.com/kunrex/homelab/agents/src/routing"
@@ -42,5 +43,7 @@ func run() error {
 	selector := routing.NewClientSelector(store, clients, frontends, destinations)
 	frontends.SetChangeHandler(selector.LifecycleChanged)
 
-	return http.ListenAndServe(":8080", routes.New(store, runtime.NewHostRegistry(), clients, sessions, agents, frontends, selector, config.AdminToken))
+	broker := interactions.New(sessions, agents, frontends, destinations)
+
+	return http.ListenAndServe(":8080", routes.New(store, runtime.NewHostRegistry(), clients, sessions, agents, frontends, selector, config.AdminToken, broker))
 }

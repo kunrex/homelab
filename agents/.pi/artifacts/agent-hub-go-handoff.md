@@ -1,6 +1,96 @@
 # Agent Hub — Go Handoff
 
-Authoritative design incorporating approved host and client enrollment: shared persistent device credentials/roles, persistent client capability replacement, and ephemeral runtime host activity/client availability. These APIs, runtime-only session registration/unregistration and state updates, persistent client priority slots and token-protected priority administration, persistence initialization, and global independent notification/action destinations selection are implemented; interaction-scoped agent WebSocket state updates/completion and authenticated frontend SSE transport are also implemented. Question payloads, human-response delivery, browser login, and frontend session-view/connection-presence aggregation below remain future work. Server/native SSE frontends use client Bearer headers; browser login is not a prerequisite. This supersedes earlier persistent-public-ID, JWT, and heartbeat proposals.
+Authoritative design incorporating approved host and client enrollment: shared persistent device credentials/roles, persistent client capability replacement, and ephemeral runtime host activity/client availability. These APIs, runtime-only session registration/unregistration and state updates, persistent client priority slots and token-protected priority administration, persistence initialization, and global independent notification/action destinations selection are implemented; interaction-scoped agent WebSocket state updates/completion and authenticated frontend SSE transport are also implemented. Runtime question payloads, frontend answers, and adapter receipt feedback are now implemented as described in the current interaction contract below. Browser login and frontend session-view/connection-presence aggregation remain future work. Server/native SSE frontends use client Bearer headers; browser login is not a prerequisite. This supersedes earlier persistent-public-ID, JWT, and heartbeat proposals.
+
+## Current implemented interaction contract
+
+This section supersedes the historical state-only/no-delivery statements below. Existing enrollment, state updates,
+completion acks, SSE handshake, auth and global selection contracts are unchanged. All interaction data is runtime-only.
+
+### Agent request and receipt wire protocol
+
+Incoming text JSON remains strict by message type, one object, UTF-8, at most 4 KiB:
+
+```json
+{"id":"question-correlation","type":"request","prompt":"Which?","actions":[{"id":"reply","kind":"reply_text","params":{}},{"id":"pick","kind":"choose","params":{"choices":[{"id":"a","label":"A"}]}}]}
+```
+
+Session comes only from the authenticated attached socket, never a message field. Hub allocates the request UUID and
+atomically validates exact lease/owner while storing it and setting session needs_input. Reply:
+
+```json
+{"type":"request_ack","id":"question-correlation","request_id":"<hub UUID>","session":{"id":"<session UUID>","host_id":"<runtime host UUID>","agent":"pi","state":"needs_input","summary":"","updated_at":"<server UTC timestamp>"}}
+```
+
+Prompt/correlation/action IDs and choice IDs/labels are trimmed and must be nonempty. At least one action is required;
+action IDs and choice IDs within each choose action must be unique. Only reply_text (params omitted or `{}`) and choose
+(nonempty `choices:[{id,label}]`) are supported. Kind-specific params reject extra fields, and stored RawMessages are
+independent copies. Old state_update/completed types reject prompt/actions (even null); needs_input on state_update/PATCH
+remains state-only. Duplicate request correlation IDs **within a session, including reconnects, always error** with no
+mutation or repeat notification, even if payload matches. Multiple distinct pending requests are permitted.
+
+Agent receives `{"type":"action_response","response":<models.ActionResponse>}`; response includes hub-generated
+`id`, `request_id`, offered `action_id`, and validated `payload`. Agent receipt:
+
+```json
+{"id":"receipt-correlation","type":"response_ack","response_id":"<hub response UUID>"}
+```
+
+Reply: `{"type":"response_ack","id":"receipt-correlation","response_id":"<hub response UUID>","status":"delivered"}`.
+Only an exact active owning lease may acknowledge its response. Unknown/foreign/stale/failed receipts error without
+mutation. A delivered receipt is idempotent on that same lease, without a second frontend status event. Delivered means
+adapter receipt, **not runtime application**. Existing completed still returns final idle ack and closes 1000.
+
+### Selected semantic SSE delivery
+
+The concrete `src/interactions.Broker` consumes `destinations.Current()`; it never selects destinations itself.
+
+- Same nonempty action and notification client: one `interaction_request` with `{request:<models.Request>,notify:true}`.
+- Distinct roles: action gets `interaction_request` with `{request,notify:false}`; notification gets `notification`
+  with `{session_id,request_id,prompt}`. A role with no destination gets nothing.
+- With neither destination, request stays pending and WS ack succeeds; no delivery is claimed.
+- History capability alone causes no delivery. No retries, fallback, replay, broadcast, or GET request endpoint added.
+  Notification-only links rely on the separately preselected action destination already receiving the full question.
+
+### Frontend HTTP answers and status
+
+`POST /requests/{request_id}/responses` requires one client Bearer header, authenticated against current DB role and
+capabilities **before** parsing ID/body. Current CanGiveAction is required (403 without it); any enrolled action-capable
+frontend may answer, not only the global selected one, and availability is not changed. Body is one strict object,
+at most 4 KiB: `{action_id,payload}`. reply_text payload is `{text:"nonempty string"}` (whitespace-only invalid); choose
+payload is `{choice_id:"offered ID"}`. Unknown keys, invalid action or payload → 400; unknown request → 404;
+answered/cancelled request → 409; invalid auth → 401; DB auth failure → 503.
+
+Hub resolves the stored session and atomically changes pending → answered, with one hub response UUID. Successful WS
+enqueue returns **202** `{response_id,request_id,status:"accepted"}`. An initial `response_status` SSE with those fields
+is attempted to the submitting runtime client **before** WS enqueue. A shared coordinator mutex prevents adapter receipt
+from overtaking initial acceptance. SSE send failure does not reject an answer. Success means enqueue, not delivery.
+WS enqueue failure returns **503** `{error,response_id,request_id,status:"failed"}` and attempts failed SSE. The request
+remains terminal/answered: **no reopening or automatic retries**, including definitive prequeue failure. Adapter must
+issue a new request after reconnect. This deliberately avoids ambiguous resubmission/double effects.
+
+Only the first adapter receipt sends `response_status` `{request_id,response_id,status:"delivered"}` to the exact
+submitting runtime client ID, even if global destinations change. Internal enrollment ownership is never exposed.
+No SSE replay means a disconnected submitter can miss statuses; HTTP 202 is not delivery confirmation.
+
+### Lifecycle and implementation boundaries
+
+SessionRegistry's existing mutex owns sessions, leases, correlation registry, request lifecycle, and response records.
+Completion (WS/PATCH) or DELETE cancels pending requests and fails accepted/unacked responses atomically. Disconnect
+fails only accepted responses bound to the departing lease; unanswered requests survive reconnect. Delayed old-lease
+cleanup cannot mutate new-lease responses. Registry methods never send or access DB. Controllers/transport callbacks
+flush one-shot failed statuses outside runtime/transport locks; this is not a durable event/replay system.
+
+`src/interactions/broker.go` is concrete orchestration over runtime, auth, AgentManager, ClientManager and destinations;
+AgentManager installs typed Request/ResponseAck/Changed function callbacks to avoid import cycles. SendAttached binds
+response enqueue to the originating lease. Broker serialization may include transport lifecycle selection refresh
+(bounded to five seconds), but no registry/transport locks are held across that work. Routes.New now takes a final
+broker argument, RegisterRequest wires the response controller, and main installs all shared dependencies once.
+
+Remaining limitations: memory-only records retained until restart (no GC/expiry), no request GET/history query,
+per-request explicit cancel endpoint, persistence/migration, response replay, retry/fallback, delivery timeout, durable
+receipt recovery, browser auth, turn_completed events, or exactly-once runtime application. Unit tests exercise real
+WS/SSE and broker submission without DB; full HTTP auth/answer integration is opt-in via TEST_DATABASE_URL.
 
 ## 1. Purpose and boundaries
 

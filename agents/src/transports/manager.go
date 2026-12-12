@@ -10,6 +10,7 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/kunrex/homelab/agents/src/auth"
+	"github.com/kunrex/homelab/agents/src/models"
 	"github.com/kunrex/homelab/agents/src/runtime"
 )
 
@@ -39,6 +40,7 @@ type AgentManager struct {
 	cancel      context.CancelFunc
 	closed      bool
 	workers     sync.WaitGroup
+	handlers    InteractionHandlers
 }
 
 // NewAgentManager binds live connections to the shared runtime session registry.
@@ -46,6 +48,52 @@ func NewAgentManager(sessions *runtime.SessionRegistry) *AgentManager {
 	ctx, cancel := context.WithCancel(context.Background())
 
 	return &AgentManager{connections: make(map[string]*connection), sessions: sessions, ctx: ctx, cancel: cancel}
+}
+
+// InteractionHandlers are installed once during setup; transports do not import the coordinator.
+type InteractionHandlers struct {
+	Request     func(auth.Identity, string, *runtime.SessionLease, models.AgentSocketRequest) (models.AgentRequestAck, error)
+	ResponseAck func(auth.Identity, string, *runtime.SessionLease, models.AgentSocketRequest) (models.AgentResponseAck, error)
+	Changed     func()
+}
+
+func (m *AgentManager) SetInteractionHandlers(handlers InteractionHandlers) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.handlers = handlers
+}
+
+func (m *AgentManager) interactionHandlers() InteractionHandlers {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	return m.handlers
+}
+
+// NotifyInteractionChanges runs after registry mutations and outside transport locks.
+func (m *AgentManager) NotifyInteractionChanges() {
+	if handler := m.interactionHandlers().Changed; handler != nil {
+		handler()
+	}
+}
+
+// SendAttached prevents a replacement connection from receiving an old lease's response.
+func (m *AgentManager) SendAttached(sessionID string, lease *runtime.SessionLease, message models.AgentActionResponse) error {
+	data, err := json.Marshal(message)
+	if err != nil {
+		return err
+	}
+	m.mu.Lock()
+	c, closed := m.connections[sessionID], m.closed
+	m.mu.Unlock()
+	if closed {
+		return ErrClosed
+	}
+	if c == nil || lease == nil || c.lease != lease {
+		return ErrNotConnected
+	}
+
+	return c.enqueue(frame{data: data})
 }
 
 type connection struct {
@@ -146,6 +194,7 @@ func (c *connection) stop() {
 		// Remove the map entry BEFORE releasing the authoritative reservation.
 		c.lease.Release()
 	})
+	c.manager.NotifyInteractionChanges()
 }
 
 func (c *connection) writePump() {

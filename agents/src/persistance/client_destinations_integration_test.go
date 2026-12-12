@@ -27,7 +27,7 @@ func TestGlobalClientDestinationsIntegration(t *testing.T) {
 	destinations := &runtime.ClientDestinations{}
 	selector := routing.NewClientSelector(store, clients, manager, destinations)
 	manager.SetChangeHandler(selector.LifecycleChanged)
-	handler := routes.New(store, runtime.NewHostRegistry(), clients, runtime.NewSessionRegistry(), nil, manager, selector, "admin")
+	handler := routes.New(store, runtime.NewHostRegistry(), clients, runtime.NewSessionRegistry(), nil, manager, selector, "admin", nil)
 	request := func(method, path, body, token string, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		r := httptest.NewRequest(method, path, strings.NewReader(body))

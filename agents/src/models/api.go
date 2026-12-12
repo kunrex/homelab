@@ -1,6 +1,9 @@
 package models
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // RegisterHostRequest enrolls a device by name in a trusted deployment.
 type RegisterHostRequest struct {
@@ -82,10 +85,14 @@ type SessionResponse struct {
 // AgentSocketRequest is one text message (at most 4 KiB). ID is a nonempty,
 // trimmed correlation label, not necessarily a UUID. state_update accepts only
 // working/needs_input; completed must omit state and ends this connection.
+// request accepts prompt/actions only; response_ack accepts response_id only.
 type AgentSocketRequest struct {
-	ID    string  `json:"id"`
-	Type  string  `json:"type"`
-	State *string `json:"state,omitempty"`
+	ID         string   `json:"id"`
+	Type       string   `json:"type"`
+	State      *string  `json:"state,omitempty"`
+	Prompt     string   `json:"prompt,omitempty"`
+	Actions    []Action `json:"actions,omitempty"`
+	ResponseID string   `json:"response_id,omitempty"`
 }
 
 // AgentSocketAck confirms the update; completed returns idle before normal close.
@@ -106,6 +113,69 @@ type AgentSocketError struct {
 // ClientConnectedEvent is the initial SSE handshake, not a replayable event.
 type ClientConnectedEvent struct {
 	ClientID string `json:"client_id"`
+}
+
+type InteractionRequestEvent struct {
+	Request Request `json:"request"`
+	Notify  bool    `json:"notify"`
+}
+
+type NotificationEvent struct {
+	SessionID string `json:"session_id"`
+	RequestID string `json:"request_id"`
+	Prompt    string `json:"prompt"`
+}
+
+type SubmitResponseRequest struct {
+	ActionID string          `json:"action_id"`
+	Payload  json.RawMessage `json:"payload"`
+}
+
+type ResponseStatusEvent struct {
+	RequestID  string         `json:"request_id"`
+	ResponseID string         `json:"response_id"`
+	Status     ResponseStatus `json:"status"`
+}
+
+type FailedResponseError struct {
+	Error string `json:"error"`
+	ResponseStatusEvent
+}
+
+type AgentRequestAck struct {
+	Type      string          `json:"type"`
+	ID        string          `json:"id"`
+	RequestID string          `json:"request_id"`
+	Session   SessionResponse `json:"session"`
+}
+
+type AgentActionResponse struct {
+	Type     string         `json:"type"`
+	Response ActionResponse `json:"response"`
+}
+
+type AgentResponseAck struct {
+	Type       string         `json:"type"`
+	ID         string         `json:"id"`
+	ResponseID string         `json:"response_id"`
+	Status     ResponseStatus `json:"status"`
+}
+
+type Choice struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+}
+
+type ChooseParams struct {
+	Choices []Choice `json:"choices"`
+}
+
+type ReplyTextPayload struct {
+	Text string `json:"text"`
+}
+
+type ChoosePayload struct {
+	ChoiceID string `json:"choice_id"`
 }
 
 type ErrorResponse struct {

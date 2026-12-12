@@ -101,6 +101,9 @@ func (c *SessionController) UpdateSessionState(w http.ResponseWriter, r *http.Re
 
 		return
 	}
+	if c.agents != nil {
+		c.agents.NotifyInteractionChanges()
+	}
 	writeJSON(w, http.StatusOK, sessionResponse(session))
 }
 
@@ -120,6 +123,9 @@ func (c *SessionController) UnregisterSession(w http.ResponseWriter, r *http.Req
 		writeJSON(w, http.StatusNotFound, models.ErrorResponse{Error: "session not found"})
 
 		return
+	}
+	if c.agents != nil {
+		c.agents.NotifyInteractionChanges()
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

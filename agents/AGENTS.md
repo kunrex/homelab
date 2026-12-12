@@ -9,7 +9,7 @@
   `ClientDestinations` atomically publishes NotificationClientID + ActionClientID (public runtime IDs). Each role independently
   selects the first available AND SSE-connected client in persisted priority order with CanNotify / CanGiveAction respectively.
   CanShowHistory never grants eligibility; one client may fill both roles; empty IDs mean none. No session selection,
-  active-view suppression, expiry, or question/answer delivery is implemented. Presence remains a future model.
+  active-view suppression, or expiry. Interaction delivery consumes this snapshot; presence remains a future model.
 - `src/routing`: concrete ClientSelector orchestration joins persistent device IDs/capabilities/order to ClientRegistry.Snapshot
   and ClientManager.ConnectedClientIDs. Refresh serializes DB work through a context-aware gate; waiting plus DB work
   has a five-second timeout (or shorter caller deadline). Only the latest invocation may publish; its DB failure or
@@ -67,7 +67,7 @@
   One bounded 16-frame outbound queue orders protocol acks and AgentManager.Send(sessionID, message) text JSON.
   Send marshals immediately and reports enqueue only, not delivery; missing/closing connections, full queues, and
   closed managers return errors. Terminal frames atomically reject later sends; the writer drains earlier frames,
-  sends the final ack, and closes 1000. No human-response route/protocol is implemented yet.
+  sends the final ack, and closes 1000. Human responses use the same queue through exact-lease SendAttached.
   This separation enables independent future outbound replies, not HTTP concurrency (net/http already dispatches handlers concurrently).
   Verified coder/websocket v1.8.16 accept.go: Accept uses http.Hijacker and warns against request.Context afterward.
   net/http.Hijacker transfers connection lifetime to the caller; HTTP/1.x supports it, HTTP/2 does not.
@@ -82,10 +82,10 @@
   every subscription for that client. Success means enqueue, not delivery. Missing subscriptions return ErrNotConnected;
   a full queue evicts/cancels only that subscription, continues healthy fanout, and returns ErrQueueFull (partial delivery).
   Subscription cleanup is identity-specific and never closes queue channels. No replay, event IDs, heartbeat, durable
-  buffering, agent-event delivery integration, or HTTP send endpoint. Global destinations refresh through the optional lifecycle
+  buffering, or generic HTTP send endpoint. Interaction events use Send; global destinations refresh through the optional lifecycle
   hook; attach/disconnect never changes availability/views.
 - `src/routes`: Chi wiring only; register controller functions/methods, not handler closures or response helpers.
-- Route registration functions are called by `New(store, hosts, clients, sessions, agents, frontends, selector, adminToken)`; put purpose comments above declarations.
+- Route registration functions are called by `New(store, hosts, clients, sessions, agents, frontends, selector, adminToken, broker)`; put purpose comments above declarations.
 - `RegisterHost` registers only `POST /hosts/register` (201, credential only) and `POST /hosts/activity`
   (Bearer auth, required boolean `active`, 200 with runtime `id`, `name`, `active`). API responses/errors are JSON.
   Do not add list/admin/revoke endpoints or accept caller-supplied host identity.
@@ -105,8 +105,8 @@
   working/idle/needs_input respectively and returns 200 with the full SessionResponse and fresh server UTC updated_at.
   Strict required string body rejects extra fields, trailing values, and bodies over 4 KiB (400); invalid UUID is 400,
   unknown/removed/wrong owner is 404. Updates preserve identity/summary and host activity. Repeated updates are allowed.
-  Domain states retain idle/paused; needs_action is replaced by needs_input. The needs_input handler is a TODO no-op:
-  state updates now, but outstanding requests/notification delivery and turn_completed events are not implemented.
+  Domain states retain idle/paused; needs_action is replaced by needs_input. Standalone needs_input updates remain
+  state-only for compatibility; only WS request creates interactions. turn_completed events are not implemented.
   No session DB storage/migrations, expiry, activity-driven removal, or session list/event endpoints yet.
   Authentication precedes validation; invalid/missing/client credentials are 401, DB authentication failures generic 503.
 - `GET /sessions/{session_id}/ws` attaches one interaction-scoped agent socket to an existing session.
@@ -125,8 +125,44 @@
   exact lease. Runtime checks ownership, attachment pointer equality, and uncancelled lease context under the
   same mutex as state/time mutation and lease release; retired readers must never overwrite a reconnect's state.
   Runtime leases have no HTTP/DB/network dependencies. PATCH remains independent of sockets.
-  No question payloads, human-response delivery/receipts, completion events, heartbeat, or automatic expiry yet;
-  needs_input remains the existing TODO no-op beyond state updates.
+  Question/response protocol is specified below. No turn_completed events, heartbeat, or automatic expiry.
+- Runtime interactions: `src/runtime/interactions.go` extends SessionRegistry under its existing mutex. Requests have
+  pending/answered/cancelled state; responses accepted/delivered/failed. Request creation and receipt validate private
+  owner + exact active lease atomically. Deep-copy action params/payloads; validate typed reply_text/choose contracts.
+  Multiple pending questions are allowed. Duplicate request correlation IDs within a session (including reconnects)
+  are rejected with error, without mutation or redispatch; IDs remain reserved until hub restart.
+- `src/interactions/broker.go` is the concrete coordinator, installed once via AgentManager.SetInteractionHandlers.
+  It consumes destinations.Current, never selects or queries DB. A shared non-runtime mutex orders acceptance SSE
+  before WS enqueue and delivered/failed SSE; never hold registry/transport locks during sends or lifecycle callbacks.
+  Same nonempty action+notification destination gets ONE interaction_request `{request,notify:true}`; split roles get
+  action interaction_request `{request,notify:false}` and notification `{session_id,request_id,prompt}`. Empty roles
+  cause no sends; request ack is still successful/pending, not a delivery claim. No history broadcast/fallback/replay.
+- New strict WS messages (existing text-only UTF-8/4 KiB rules and old messages/acks unchanged):
+  `{"id":"correlation","type":"request","prompt":"Which?","actions":[{"id":"reply","kind":"reply_text","params":{}}]}`
+  derives session ONLY from attachment, allocates hub UUID, sets needs_input, returns
+  `{"type":"request_ack","id":"correlation","request_id":"UUID","session":SessionResponse}`.
+  Actions require nonempty unique trimmed IDs. reply_text params omitted/{} only; choose params
+  `{choices:[{id,label}]}` with nonempty unique trimmed choice IDs and nonempty trimmed labels; at least one action.
+  Trim prompt/correlation ID; reject empty. Reject unknown fields by message type (including prompt/actions on old types).
+- `POST /requests/{request_id}/responses`: client Bearer/DB validation BEFORE ID/body, current CanGiveAction required
+  (403 otherwise), not restricted to selected/available clients. Strict 4 KiB `{action_id,payload}`; reply_text payload
+  `{text:"nonempty"}` (whitespace-only rejected), choose `{choice_id:"offered ID"}`; reject unknown keys.
+  Runtime resolves stored session, atomically accepts one answer and allocates response UUID; 202
+  `{response_id,request_id,status:"accepted"}` on enqueue, 400 invalid input, 404 missing request, 409 answered/cancelled,
+  401 auth failure, 503 DB/queue/disconnected. Enqueue failure returns `{error,response_id,request_id,status:"failed"}`:
+  the answer stays terminal/answered (no reopen/retry); adapter must issue a NEW request. SSE failure never rejects an answer.
+- Agent receives `{"type":"action_response","response":ActionResponse}`. Receipt input
+  `{"id":"correlation","type":"response_ack","response_id":"UUID"}` returns
+  `{"type":"response_ack","id":"correlation","response_id":"UUID","status":"delivered"}`.
+  Only first valid receipt sends response_status `{request_id,response_id,status:"delivered"}` to the exact submitting
+  public runtime client ID (EnsureClient preserves availability), even after destination changes. Duplicate receipts
+  are idempotent; foreign/retired lease/unknown/failed receipts error without effects. Receipt means adapter received,
+  NOT agent runtime applied. Initial response_status accepted precedes WS enqueue; failures produce failed status.
+- Completion (PATCH or WS) and DELETE atomically cancel pending questions and fail accepted/unacked responses;
+  controllers/transport then flush best-effort failure statuses outside registry locks. Disconnect fails responses
+  bound ONLY to the departing lease; unanswered requests survive reconnect. Late cleanup cannot fail new-lease responses.
+  TakeFailures is an in-memory one-shot notification drain, not a replay log. All records last until restart; no DB
+  interaction persistence/migrations, expiry/GC, GET request API, response replay, retries, fallback, or exactly-once claims.
 - Migration 3 creates `client_priorities` with exactly `id` (BIGINT identity PK), `priority` (unique nonnegative BIGINT),
   and `device_ref` (UUID FK devices, cascading delete). Deliberately NO unique constraint on `device_ref`.
   Backfill only clients ordered by created_at,id. Client enrollment appends exactly once at max(priority)+1 in the

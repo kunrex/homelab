@@ -3,6 +3,7 @@ package persistance_test
 import (
 	"net/http"
 
+	"github.com/kunrex/homelab/agents/src/interactions"
 	"github.com/kunrex/homelab/agents/src/persistance"
 	"github.com/kunrex/homelab/agents/src/routes"
 	"github.com/kunrex/homelab/agents/src/routing"
@@ -15,8 +16,13 @@ func newIntegrationRouter(store *persistance.DeviceStore, hosts *runtime.HostReg
 	if frontends == nil {
 		frontends = transports.NewClientManager()
 	}
-	selector := routing.NewClientSelector(store, clients, frontends, &runtime.ClientDestinations{})
+	if agents == nil {
+		agents = transports.NewAgentManager(sessions)
+	}
+	destinations := &runtime.ClientDestinations{}
+	broker := interactions.New(sessions, agents, frontends, destinations)
+	selector := routing.NewClientSelector(store, clients, frontends, destinations)
 	frontends.SetChangeHandler(selector.LifecycleChanged)
 
-	return routes.New(store, hosts, clients, sessions, agents, frontends, selector, token)
+	return routes.New(store, hosts, clients, sessions, agents, frontends, selector, token, broker)
 }

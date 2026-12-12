@@ -23,13 +23,16 @@ type ownedSession struct {
 
 // SessionRegistry holds runtime-only sessions and private enrollment ownership, without expiry.
 type SessionRegistry struct {
-	mu          sync.Mutex
-	sessions    map[string]ownedSession
-	attachments map[string]*SessionLease
+	mu           sync.Mutex
+	sessions     map[string]ownedSession
+	attachments  map[string]*SessionLease
+	requests     map[string]*interaction
+	responses    map[string]*responseRecord
+	correlations map[correlationKey]bool
 }
 
 func NewSessionRegistry() *SessionRegistry {
-	return &SessionRegistry{sessions: make(map[string]ownedSession), attachments: make(map[string]*SessionLease)}
+	return &SessionRegistry{sessions: make(map[string]ownedSession), attachments: make(map[string]*SessionLease), requests: make(map[string]*interaction), responses: make(map[string]*responseRecord), correlations: make(map[correlationKey]bool)}
 }
 
 // SessionLease reserves one connection without coupling runtime to networking.
@@ -64,6 +67,7 @@ func (r *SessionRegistry) Attach(owner uuid.UUID, id string) (*SessionLease, err
 		if r.attachments[id] == lease {
 			delete(r.attachments, id)
 		}
+		r.endInteractions(id, lease, false)
 		cancel()
 	}
 	r.attachments[id] = lease
@@ -121,6 +125,9 @@ func (r *SessionRegistry) updateState(owner uuid.UUID, id string, lease *Session
 	entry.session.State = state
 	entry.session.UpdatedAt = time.Now().UTC()
 	r.sessions[id] = entry
+	if update == "completed" {
+		r.endInteractions(id, nil, true)
+	}
 	r.mu.Unlock()
 
 	if state == models.StateNeedsInput {
@@ -131,7 +138,7 @@ func (r *SessionRegistry) updateState(owner uuid.UUID, id string, lease *Session
 }
 
 func handleNeedsInput(session models.Session) {
-	// TODO: Outstanding requests and notification delivery are not implemented; state is updated now.
+	// Compatibility: standalone needs_input is state-only. WS request creates interactions.
 }
 
 // Unregister removes a session only for its exact enrollment owner; absent and foreign IDs are equivalent.
@@ -143,6 +150,7 @@ func (r *SessionRegistry) Unregister(owner uuid.UUID, id string) bool {
 	if !exists || entry.owner != owner {
 		return false
 	}
+	r.endInteractions(id, nil, true)
 	delete(r.sessions, id)
 	if lease := r.attachments[id]; lease != nil {
 		// Release also locks the registry, so cancel directly while holding this lock.

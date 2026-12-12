@@ -9,6 +9,7 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/kunrex/homelab/agents/src/models"
+	"github.com/kunrex/homelab/agents/src/runtime"
 )
 
 func (c *connection) readPump() {
@@ -43,6 +44,26 @@ func (c *connection) readPump() {
 			}
 			continue
 		}
+		if request.Type == "request" || request.Type == "response_ack" {
+			handlers := c.manager.interactionHandlers()
+			var response any
+			var interactionErr error
+			switch {
+			case request.Type == "request" && handlers.Request != nil:
+				response, interactionErr = handlers.Request(c.identity, c.id, c.lease, request)
+			case request.Type == "response_ack" && handlers.ResponseAck != nil:
+				response, interactionErr = handlers.ResponseAck(c.identity, c.id, c.lease, request)
+			default:
+				interactionErr = runtime.ErrInvalidInteraction
+			}
+			if interactionErr != nil {
+				response = models.AgentSocketError{Type: "error", ID: request.ID, Error: "interaction unavailable or invalid"}
+			}
+			if c.send(response, false) != nil {
+				return
+			}
+			continue
+		}
 		update := "completed"
 		if request.Type == "state_update" {
 			update = *request.State
@@ -53,6 +74,7 @@ func (c *connection) readPump() {
 
 			return
 		}
+		c.manager.NotifyInteractionChanges()
 		response := models.SessionResponse{ID: session.ID, HostID: session.HostID, Agent: session.Agent, State: session.State, Summary: session.Summary, UpdatedAt: session.UpdatedAt}
 		completed := request.Type == "completed"
 		if c.send(models.AgentSocketAck{Type: "ack", ID: request.ID, Session: response}, completed) != nil {
@@ -85,11 +107,6 @@ func decodeAgentSocketMessage(data []byte) (models.AgentSocketRequest, bool) {
 	_ = json.Unmarshal(fields["id"], &request.ID)
 	request.ID = strings.TrimSpace(request.ID)
 	capturedID := request.ID
-	for key := range fields {
-		if key != "id" && key != "type" && key != "state" {
-			return request, false
-		}
-	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&request); err != nil {
@@ -99,14 +116,35 @@ func decodeAgentSocketMessage(data []byte) (models.AgentSocketRequest, bool) {
 	if decoder.Decode(new(any)) != io.EOF || request.ID == "" {
 		return request, false
 	}
+	allowed := map[string]bool{"id": true, "type": true}
 	switch request.Type {
 	case "state_update":
-		return request, request.State != nil && (*request.State == "working" || *request.State == "needs_input")
+		allowed["state"] = true
+		if request.State == nil || (*request.State != "working" && *request.State != "needs_input") {
+			return request, false
+		}
 	case "completed":
-		_, hasState := fields["state"]
-
-		return request, !hasState
+	case "request":
+		allowed["prompt"], allowed["actions"] = true, true
+		request.Prompt = strings.TrimSpace(request.Prompt)
+		actions, err := runtime.ValidateActions(request.Actions)
+		if err != nil || request.Prompt == "" {
+			return request, false
+		}
+		request.Actions = actions
+	case "response_ack":
+		allowed["response_id"] = true
+		if request.ResponseID == "" {
+			return request, false
+		}
 	default:
 		return request, false
 	}
+	for key := range fields {
+		if !allowed[key] {
+			return request, false
+		}
+	}
+
+	return request, true
 }

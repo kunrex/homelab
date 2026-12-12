@@ -24,7 +24,7 @@ func TestRegisterHealth(t *testing.T) {
 
 func TestRoutes(t *testing.T) {
 	// No database is initialized: healthz is strictly a liveness check.
-	handler := New(nil, runtime.NewHostRegistry(), runtime.NewClientRegistry(), runtime.NewSessionRegistry(), nil, nil, nil, "")
+	handler := New(nil, runtime.NewHostRegistry(), runtime.NewClientRegistry(), runtime.NewSessionRegistry(), nil, nil, nil, "", nil)
 	for _, tt := range []struct {
 		method string
 		path   string

@@ -71,6 +71,19 @@ func authenticate(ctx context.Context, store *persistance.DeviceStore, header st
 	return Identity{enrollmentID: device.ID, name: device.Name, capabilities: device.Capabilities}, nil
 }
 
+// CanGiveAction reads the current DB-authenticated presentation capability.
+func (c Identity) CanGiveAction() bool {
+	return c.capabilities.Has(models.CanGiveAction)
+}
+
+func (h Identity) CreateRequest(sessions *runtime.SessionRegistry, sessionID string, lease *runtime.SessionLease, message models.AgentSocketRequest) (models.Request, models.Session, error) {
+	return sessions.CreateRequest(h.enrollmentID, sessionID, lease, message.ID, message.Prompt, message.Actions)
+}
+
+func (h Identity) AcknowledgeResponse(sessions *runtime.SessionRegistry, sessionID string, lease *runtime.SessionLease, responseID string) (runtime.ResponseNotice, bool, error) {
+	return sessions.AcknowledgeResponse(h.enrollmentID, sessionID, lease, responseID)
+}
+
 // ReportActivity exposes only the public runtime host, never the enrollment key.
 func (h Identity) ReportActivity(hosts *runtime.HostRegistry, active bool) models.Host {
 	return hosts.ReportActivity(h.enrollmentID, h.name, active)

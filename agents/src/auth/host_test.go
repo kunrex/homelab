@@ -4,6 +4,9 @@ import (
 	"encoding/hex"
 	"errors"
 	"testing"
+
+	"github.com/google/uuid"
+	"github.com/kunrex/homelab/agents/src/runtime"
 )
 
 func TestBearerCredential(t *testing.T) {
@@ -17,6 +20,23 @@ func TestBearerCredential(t *testing.T) {
 		if _, err := BearerCredential(header); !errors.Is(err, ErrUnauthorized) {
 			t.Fatalf("accepted invalid header %q", header)
 		}
+	}
+}
+
+func TestIdentitySessionOwnership(t *testing.T) {
+	hosts, sessions := runtime.NewHostRegistry(), runtime.NewSessionRegistry()
+	first := Identity{enrollmentID: uuid.New(), name: "same name"}
+	second := Identity{enrollmentID: uuid.New(), name: "same name"}
+	session := first.RegisterSession(hosts, sessions, "pi")
+	if host := hosts.EnsureHost(first.enrollmentID, first.name); host.ID != session.HostID || host.Active || host.ID == first.enrollmentID.String() {
+		t.Fatal("session registration exposed enrollment identity or activated host")
+	}
+	first.ReportActivity(hosts, true)
+	if next := first.RegisterSession(hosts, sessions, "pi"); next.HostID != session.HostID || next.ID == session.ID {
+		t.Fatal("session registration did not reuse host identity")
+	}
+	if second.UnregisterSession(sessions, session.ID) || !first.UnregisterSession(sessions, session.ID) || first.UnregisterSession(sessions, session.ID) {
+		t.Fatal("session removal did not enforce authenticated enrollment ownership")
 	}
 }
 

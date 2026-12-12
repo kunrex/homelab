@@ -82,7 +82,7 @@ func integrationPool(t *testing.T) *pgxpool.Pool {
 func TestHostEndpointsIntegration(t *testing.T) {
 	pool := integrationPool(t)
 	store := persistance.NewDeviceStore(pool)
-	handler := routes.New(store, runtime.NewHostRegistry(), runtime.NewClientRegistry(), "")
+	handler := routes.New(store, runtime.NewHostRegistry(), runtime.NewClientRegistry(), runtime.NewSessionRegistry(), "")
 	request := func(handler http.Handler, path, body, credential string, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
@@ -169,7 +169,7 @@ func TestHostEndpointsIntegration(t *testing.T) {
 		request(handler, "/hosts/activity", "malformed", credential, http.StatusUnauthorized)
 	}
 	// New runtime, same persistent credentials: no re-enrollment and no retained activity/ID.
-	restarted := routes.New(persistance.NewDeviceStore(pool), runtime.NewHostRegistry(), runtime.NewClientRegistry(), "")
+	restarted := routes.New(persistance.NewDeviceStore(pool), runtime.NewHostRegistry(), runtime.NewClientRegistry(), runtime.NewSessionRegistry(), "")
 	if host := activity(restarted, first, `{"active":false}`); host.ID == a.ID || host.Active {
 		t.Fatal("restart retained runtime identity or activity")
 	}

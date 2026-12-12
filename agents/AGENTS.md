@@ -5,7 +5,7 @@
 - All application source and tests belong under `src/`.
 - `src/models/models.go`: domain/communication contracts, capability flags, and statuses.
   `src/models/api.go`: HTTP request/response bodies; controllers build explicit responses rather than serializing storage records.
-- `src/runtime`: pure notification selection and concurrency-safe in-memory host/client registries; no HTTP or database dependencies.
+- `src/runtime`: pure notification selection and concurrency-safe in-memory host/client/session registries; no HTTP or database dependencies.
 - Host enrollment is intentionally unauthenticated name-only enrollment for a trusted deployment.
   Trim nonempty names; duplicate names create separate enrollments. Return a secret UUIDv4 credential once;
   the device stores and reuses it. The shared `devices` table persists only its SHA256 hash, name,
@@ -16,7 +16,8 @@
   No JWTs, expiry, refresh, heartbeats, credential caching, or browser login implementation.
   Missing/invalid/unknown credentials are 401; database failures are generic 5xx. Never expose internal IDs/hashes
   in device APIs or log secrets; admin priority APIs deliberately use stable persistent device IDs.
-- Public host IDs are runtime-only UUIDv4s allocated on the first authenticated activity report (even inactive),
+- Public host IDs are runtime-only UUIDv4s allocated on the first authenticated activity report (even inactive)
+  or session registration (initially inactive, preserving existing activity),
   stable across on/off reports within a hub run, and regenerated after restart. Activity is an explicit boolean,
   in memory only, with no automatic expiry. `Session.HostID` uses this public runtime identity.
 - Client enrollment is also intentionally unauthenticated in this trusted deployment. Capabilities must be an
@@ -43,7 +44,7 @@
   Schema changes belong here, not inline initialization. Migration execution is separate from the ping timeout.
 - `src/controllers`: all HTTP handlers (including health), JSON decoding/validation, status codes, and responses.
 - `src/routes`: Chi wiring only; register controller functions/methods, not handler closures or response helpers.
-- Route registration functions are called by `New(store, hosts, clients, adminToken)`; put purpose comments above declarations.
+- Route registration functions are called by `New(store, hosts, clients, sessions, adminToken)`; put purpose comments above declarations.
 - `RegisterHost` registers only `POST /hosts/register` (201, credential only) and `POST /hosts/activity`
   (Bearer auth, required boolean `active`, 200 with runtime `id`, `name`, `active`). API responses/errors are JSON.
   Do not add list/admin/revoke endpoints or accept caller-supplied host identity.
@@ -51,6 +52,12 @@
   `POST /clients/availability` (client Bearer, required boolean available; 200 id/name/capabilities/available),
   and `PATCH /clients/capabilities` (client Bearer, required bitmap; 200 capabilities only). Do not accept
   caller-supplied identity or kind. Host/client credentials on the other role's endpoints return 401.
+- `RegisterSession` wires `POST /sessions/register` (host Bearer, trimmed nonempty agent; 201 explicit
+  id/host_id/agent/state/summary/updated_at, initially idle/empty/server UTC) and `DELETE /sessions/{session_id}`
+  (host Bearer; 204 once, invalid UUID 400, unknown/removed/wrong owner 404). Every registration gets a distinct
+  UUIDv4. Runtime-only sessions privately retain persistent enrollment ownership; public host IDs cannot authorize
+  removal. No session DB storage/migrations, expiry, activity-driven removal, list/state/event endpoints, or SSE yet.
+  Authentication precedes validation; invalid/missing/client credentials are 401, DB authentication failures generic 503.
 - Migration 3 creates `client_priorities` with exactly `id` (BIGINT identity PK), `priority` (unique nonnegative BIGINT),
   and `device_ref` (UUID FK devices, cascading delete). Deliberately NO unique constraint on `device_ref`.
   Backfill only clients ordered by created_at,id. Client enrollment appends exactly once at max(priority)+1 in the
@@ -65,7 +72,7 @@
   DB failure=503; errors are generic JSON. Do not expose hashes/credentials or runtime availability in admin lists.
 - `GET /healthz` is liveness only; it must not query Postgres.
 - `src/main.go`: load config, pass its DatabaseURL to Postgres Init, defer pool.Close(),
-  construct the concrete shared device store and host/client runtime registries, construct routes, serve on :8080.
+  construct the concrete shared device store and host/client/session runtime registries, construct routes, serve on :8080.
 - Keep function signatures and conditions on single lines. Use gofmt tabs and aligned literals.
 - Put a blank line before return statements preceded by other statements in the same block;
   sole-statement guard returns do not need a blank line.

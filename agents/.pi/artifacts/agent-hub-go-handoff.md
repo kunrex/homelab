@@ -1,6 +1,6 @@
 # Agent Hub — Go Handoff
 
-Authoritative design incorporating approved host and client enrollment: shared persistent device credentials/roles, persistent client capability replacement, and ephemeral runtime host activity/client availability. These APIs, persistent client priority slots and token-protected priority administration, persistence initialization, and pure notification selection are implemented; session interactions, browser login, delivery, and connection/session-view presence below remain future work. This supersedes earlier persistent-public-ID, JWT, and heartbeat proposals.
+Authoritative design incorporating approved host and client enrollment: shared persistent device credentials/roles, persistent client capability replacement, and ephemeral runtime host activity/client availability. These APIs, runtime-only session registration/unregistration, persistent client priority slots and token-protected priority administration, persistence initialization, and pure notification selection are implemented; further session interactions, browser login, delivery, and connection/session-view presence below remain future work. This supersedes earlier persistent-public-ID, JWT, and heartbeat proposals.
 
 ## 1. Purpose and boundaries
 
@@ -51,12 +51,17 @@ type Session struct {
 }
 ```
 
-Host identity is separate from sessions: one host can run many sessions. A public host ID is a server-generated UUIDv4, allocated on the first authenticated activity report (including an inactive report). It remains stable across active/inactive reports within one hub run and is regenerated after hub restart. `Session.HostID` refers to this runtime ID, not the internal enrollment key. Names are labels, not authentication; duplicate names create separate enrollments.
+Host identity is separate from sessions: one host can run many sessions. A public host ID is a server-generated UUIDv4, allocated on the first authenticated activity report (including an inactive report) or session registration. Registration creates an inactive host entry only if absent and preserves existing activity. It remains stable across active/inactive reports within one hub run and is regenerated after hub restart. `Session.HostID` refers to this runtime ID, not the internal enrollment key. Names are labels, not authentication; duplicate names create separate enrollments.
 
 Implemented endpoints:
 
 - `POST /hosts/register {"name":"device name"}` → `201 {"credential":"<secret UUIDv4>"}`. Name is trimmed and must be nonempty. This is intentionally unauthenticated name-only enrollment for a trusted deployment; restrict network access accordingly. No persistent public host ID is returned. The secret is returned once; the host must store and reuse it, not enroll on every reconnect.
 - `POST /hosts/activity {"active":true|false}` with `Authorization: Bearer <credential>` → `200 {"id":"<runtime UUIDv4>","name":"device name","active":true|false}`. `active` must be present and boolean; omitted/null is invalid. Identity comes from authentication, never a caller-supplied ID.
+
+- `POST /sessions/register {"agent":"pi"}` with host Bearer credential → `201 {"id":"<session UUIDv4>","host_id":"<runtime host UUIDv4>","agent":"pi","state":"idle","summary":"","updated_at":"<server UTC time>"}`. Agent is trimmed and nonempty; strict JSON decoding rejects unknown fields, multiple values, and bodies over 4 KiB. Every call creates a distinct session even for the same host/agent. Identity is derived only from the host credential.
+- `DELETE /sessions/{session_id}` with host Bearer credential → 204 with no response body. No request body is required or parsed. Invalid UUID → 400; unknown, already removed, and another host's session all return the same 404. Authentication runs first: missing/invalid/unknown/client credentials → 401; database authentication failure → generic 503.
+
+Sessions live only in a concurrency-safe in-memory registry, with private ownership keyed by persistent enrollment UUID and public `host_id` using the runtime host ID. No session storage/migration, expiration, credential, transport binding, list endpoint, state updates, notifications, WebSocket, or frontend SSE is implemented. Explicit host inactivity does not remove sessions. Hub restart clears all sessions; further interaction/durable ownership design remains future work.
 
 Active/inactive is explicit and held only in a concurrency-safe in-memory registry keyed by internal enrollment identity. No host heartbeats, TTL, automatic expiry, or inferred inactivity. A crashed/disconnected host can remain active until it explicitly reports inactive or the hub restarts. Host activity does not represent a live connection.
 
@@ -327,7 +332,7 @@ Persist as reliable interaction is implemented:
 - Event/response IDs needed for deduplication.
 - Delivery state if retry/fallback must survive restarts.
 
-Keep runtime host/client IDs, explicit host activity/client availability, live connections, and current attention/presence ephemeral. After restart, devices have no runtime entry until reporting again. Future frontend connection-presence expiry is separate from the implemented explicit activity/availability; neither implemented registry has heartbeat or expiry.
+Keep runtime host/client IDs, explicit host activity/client availability, live connections, and current attention/presence ephemeral. After restart, devices have no runtime entry until reporting again or, for hosts, registering a session. Future frontend connection-presence expiry is separate from the implemented explicit activity/availability; neither implemented registry has heartbeat or expiry.
 
 Persisting requests does not by itself restore a dead agent process; an adapter must reconnect and confirm whether a session can still accept responses.
 
@@ -374,7 +379,7 @@ The hub owns authorization, request-to-session mapping, selection, deduplication
 ## 10. Initial verification goals
 
 1. A host reuses its stored credential across reconnects; runtime ID is stable within a hub run and changes after restart. Duplicate names remain separate enrollments.
-2. A host cannot report activity as another host; future session ownership must also derive from authentication.
+2. A host cannot report activity as another host; session registration and removal also derive ownership from authentication.
 3. Viewing session A suppresses A's redundant notifications, not B's.
 4. Unavailable/expired notch falls through to ntfy; tmux is not a frontend destination.
 5. Reordering preference changes selection without changing presence.

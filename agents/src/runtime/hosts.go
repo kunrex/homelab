@@ -17,6 +17,21 @@ func NewHostRegistry() *HostRegistry {
 	return &HostRegistry{hosts: make(map[uuid.UUID]models.Host)}
 }
 
+// EnsureHost allocates an inactive host only when absent, preserving existing activity.
+func (r *HostRegistry) EnsureHost(enrollmentID uuid.UUID, name string) models.Host {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	host, exists := r.hosts[enrollmentID]
+	if !exists {
+		host.ID = uuid.NewString()
+	}
+	host.Name = name
+	r.hosts[enrollmentID] = host
+
+	return host
+}
+
 // ReportActivity allocates an ID on the first report, including an inactive report.
 func (r *HostRegistry) ReportActivity(enrollmentID uuid.UUID, name string, active bool) models.Host {
 	r.mu.Lock()

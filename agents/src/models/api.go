@@ -1,5 +1,7 @@
 package models
 
+import "time"
+
 // RegisterHostRequest enrolls a device by name in a trusted deployment.
 type RegisterHostRequest struct {
 	Name string `json:"name"`
@@ -57,6 +59,20 @@ type AdminClientResponse struct {
 
 type AdminClientsResponse struct {
 	Clients []AdminClientResponse `json:"clients"`
+}
+
+type RegisterSessionRequest struct {
+	Agent string `json:"agent"`
+}
+
+// SessionResponse works on runtime data
+type SessionResponse struct {
+	ID        string     `json:"id"`
+	HostID    string     `json:"host_id"`
+	Agent     string     `json:"agent"`
+	State     AgentState `json:"state"`
+	Summary   string     `json:"summary"`
+	UpdatedAt time.Time  `json:"updated_at"`
 }
 
 type ErrorResponse struct {

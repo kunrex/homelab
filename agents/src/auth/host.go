@@ -76,6 +76,18 @@ func (h Identity) ReportActivity(hosts *runtime.HostRegistry, active bool) model
 	return hosts.ReportActivity(h.enrollmentID, h.name, active)
 }
 
+// RegisterSession binds a new session to this host's runtime ID and private enrollment identity.
+func (h Identity) RegisterSession(hosts *runtime.HostRegistry, sessions *runtime.SessionRegistry, agent string) models.Session {
+	host := hosts.EnsureHost(h.enrollmentID, h.name)
+
+	return sessions.Register(h.enrollmentID, host.ID, agent)
+}
+
+// UnregisterSession removes only sessions owned by this authenticated enrollment.
+func (h Identity) UnregisterSession(sessions *runtime.SessionRegistry, id string) bool {
+	return sessions.Unregister(h.enrollmentID, id)
+}
+
 // ReportAvailability exposes only the public runtime client and its current capabilities.
 func (c Identity) ReportAvailability(clients *runtime.ClientRegistry, available bool) models.ClientAvailability {
 	return clients.ReportAvailability(c.enrollmentID, c.name, c.capabilities, available)

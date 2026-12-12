@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="artifact-kind" content="markdown">
-<meta name="artifact-generated" content="1796999765830">
+<meta name="artifact-generated" content="1797061714712">
 <meta name="artifact-project" content="/Users/kunalkashyap/Homelab/agents">
 <title>Agent Hub — Go Abstractions for Review</title>
 <style data-base>:root { color-scheme: light dark;
@@ -149,10 +149,10 @@ input[type="checkbox"] { accent-color: var(--accent); margin-right: .4em; }
 <header class="artifact-header">
 <h1>Agent Hub — Go Abstractions for Review</h1>
 <span class="artifact-badge">markdown</span>
-<span class="artifact-meta">2026-12-11 14:36:05</span>
+<span class="artifact-meta">2026-12-12 07:48:34</span>
 </header>
 <h1>Agent Hub — Go Handoff</h1>
-<p>Authoritative design incorporating approved host and client enrollment: shared persistent device credentials/roles, persistent client capability replacement, and ephemeral runtime host activity/client availability. These APIs, persistent client priority slots and token-protected priority administration, persistence initialization, and pure notification selection are implemented; session interactions, browser login, delivery, and connection/session-view presence below remain future work. This supersedes earlier persistent-public-ID, JWT, and heartbeat proposals.</p>
+<p>Authoritative design incorporating approved host and client enrollment: shared persistent device credentials/roles, persistent client capability replacement, and ephemeral runtime host activity/client availability. These APIs, runtime-only session registration/unregistration, persistent client priority slots and token-protected priority administration, persistence initialization, and pure notification selection are implemented; further session interactions, browser login, delivery, and connection/session-view presence below remain future work. This supersedes earlier persistent-public-ID, JWT, and heartbeat proposals.</p>
 <h2>1. Purpose and boundaries</h2>
 <p>A communication layer between a human and agents already running across hosts—not an agent orchestrator.</p>
 <ul>
@@ -194,12 +194,19 @@ input[type="checkbox"] { accent-color: var(--accent); margin-right: .4em; }
     State     AgentState <span class="hljs-string">`json:&quot;state&quot;`</span>
     Summary   <span class="hljs-type">string</span>     <span class="hljs-string">`json:&quot;summary&quot;`</span>
     UpdatedAt time.Time  <span class="hljs-string">`json:&quot;updated_at&quot;`</span>
-}</code></pre><p>Host identity is separate from sessions: one host can run many sessions. A public host ID is a server-generated UUIDv4, allocated on the first authenticated activity report (including an inactive report). It remains stable across active/inactive reports within one hub run and is regenerated after hub restart. <code>Session.HostID</code> refers to this runtime ID, not the internal enrollment key. Names are labels, not authentication; duplicate names create separate enrollments.</p>
+}</code></pre><p>Host identity is separate from sessions: one host can run many sessions. A public host ID is a server-generated UUIDv4, allocated on the first authenticated activity report (including an inactive report) or session registration. Registration creates an inactive host entry only if absent and preserves existing activity. It remains stable across active/inactive reports within one hub run and is regenerated after hub restart. <code>Session.HostID</code> refers to this runtime ID, not the internal enrollment key. Names are labels, not authentication; duplicate names create separate enrollments.</p>
 <p>Implemented endpoints:</p>
 <ul>
-<li><code>POST /hosts/register {&quot;name&quot;:&quot;device name&quot;}</code> → <code>201 {&quot;credential&quot;:&quot;&lt;secret UUIDv4&gt;&quot;}</code>. Name is trimmed and must be nonempty. This is intentionally unauthenticated name-only enrollment for a trusted deployment; restrict network access accordingly. No persistent public host ID is returned. The secret is returned once; the host must store and reuse it, not enroll on every reconnect.</li>
-<li><code>POST /hosts/activity {&quot;active&quot;:true|false}</code> with <code>Authorization: Bearer &lt;credential&gt;</code> → <code>200 {&quot;id&quot;:&quot;&lt;runtime UUIDv4&gt;&quot;,&quot;name&quot;:&quot;device name&quot;,&quot;active&quot;:true|false}</code>. <code>active</code> must be present and boolean; omitted/null is invalid. Identity comes from authentication, never a caller-supplied ID.</li>
+<li><p><code>POST /hosts/register {&quot;name&quot;:&quot;device name&quot;}</code> → <code>201 {&quot;credential&quot;:&quot;&lt;secret UUIDv4&gt;&quot;}</code>. Name is trimmed and must be nonempty. This is intentionally unauthenticated name-only enrollment for a trusted deployment; restrict network access accordingly. No persistent public host ID is returned. The secret is returned once; the host must store and reuse it, not enroll on every reconnect.</p>
+</li>
+<li><p><code>POST /hosts/activity {&quot;active&quot;:true|false}</code> with <code>Authorization: Bearer &lt;credential&gt;</code> → <code>200 {&quot;id&quot;:&quot;&lt;runtime UUIDv4&gt;&quot;,&quot;name&quot;:&quot;device name&quot;,&quot;active&quot;:true|false}</code>. <code>active</code> must be present and boolean; omitted/null is invalid. Identity comes from authentication, never a caller-supplied ID.</p>
+</li>
+<li><p><code>POST /sessions/register {&quot;agent&quot;:&quot;pi&quot;}</code> with host Bearer credential → <code>201 {&quot;id&quot;:&quot;&lt;session UUIDv4&gt;&quot;,&quot;host_id&quot;:&quot;&lt;runtime host UUIDv4&gt;&quot;,&quot;agent&quot;:&quot;pi&quot;,&quot;state&quot;:&quot;idle&quot;,&quot;summary&quot;:&quot;&quot;,&quot;updated_at&quot;:&quot;&lt;server UTC time&gt;&quot;}</code>. Agent is trimmed and nonempty; strict JSON decoding rejects unknown fields, multiple values, and bodies over 4 KiB. Every call creates a distinct session even for the same host/agent. Identity is derived only from the host credential.</p>
+</li>
+<li><p><code>DELETE /sessions/{session_id}</code> with host Bearer credential → 204 with no response body. No request body is required or parsed. Invalid UUID → 400; unknown, already removed, and another host&#39;s session all return the same 404. Authentication runs first: missing/invalid/unknown/client credentials → 401; database authentication failure → generic 503.</p>
+</li>
 </ul>
+<p>Sessions live only in a concurrency-safe in-memory registry, with private ownership keyed by persistent enrollment UUID and public <code>host_id</code> using the runtime host ID. No session storage/migration, expiration, credential, transport binding, list endpoint, state updates, notifications, WebSocket, or frontend SSE is implemented. Explicit host inactivity does not remove sessions. Hub restart clears all sessions; further interaction/durable ownership design remains future work.</p>
 <p>Active/inactive is explicit and held only in a concurrency-safe in-memory registry keyed by internal enrollment identity. No host heartbeats, TTL, automatic expiry, or inferred inactivity. A crashed/disconnected host can remain active until it explicitly reports inactive or the hub restarts. Host activity does not represent a live connection.</p>
 <p><strong>tmux is the agent session environment attached to a host, not a frontend client or notification destination.</strong> No tmux client implementation is planned here.</p>
 <p><strong>Host liveness is not human presence.</strong> A Mac may be running agents while locked or unattended.</p>
@@ -313,14 +320,14 @@ input[type="checkbox"] { accent-color: var(--accent); margin-right: .4em; }
 <h2>5. Notification order and routing</h2>
 <p>No <code>NotificationPolicy</code> type is needed for a single ordered list.</p>
 <pre><code class="hljs language-go"><span class="hljs-comment">// Ordered client instance IDs, highest preference first.</span>
-<span class="hljs-keyword">var</span> notificationOrder []<span class="hljs-type">string</span></code></pre><p>Persistent preference is implemented in <code>client_priorities</code>; lower priority means higher preference. Client enrollment atomically appends one slot at max(priority)+1 in the enrollment transaction; hosts receive no slots. Enrollment and reorder acquire the same fixed transaction advisory lock before reading slots, serializing mutations across hub processes. Swaps change only device references with one UPDATE CASE; slot IDs/priorities never change. Nearest lower/greater priority queries tolerate gaps. Failure rolls back the whole transaction. Preference and presence remain independent.</p>
-<h3>Implemented admin API</h3>
+<span class="hljs-keyword">var</span> notificationOrder []<span class="hljs-type">string</span></code></pre><p>Persistent preference is implemented in <code>client_priorities</code>; lower priority means higher preference. Client enrollment atomically appends one slot at max(priority)+1 in the same transaction as enrollment. Hosts receive no slots. Reordering swaps only device references between fixed slots; slot IDs and priorities never change. Gaps are supported by nearest lower/greater priority queries. Enrollment and reorder both acquire the same fixed <code>pg_advisory_xact_lock</code> before reading slots, serializing mutations across hub processes. Failure rolls back the whole transaction. Preference changes do not change presence, and presence changes do not rewrite preference.</p>
+<p>Admin API (implemented):</p>
 <ul>
-<li>Optional <code>ADMIN_TOKEN</code> uses existing .env loading; process values (including empty) take precedence. Missing/empty disables access (401). Use a separate high-entropy opaque secret, not a device credential. Never log tokens, including dotenv parse errors.</li>
-<li>Require exactly one <code>Authorization: Bearer &lt;ADMIN_TOKEN&gt;</code> header, case-insensitive scheme and constant-time exact token comparison. No token body/query fallback or device DB authentication. Invalid/missing/duplicate credentials return generic JSON 401 before handlers/DB work.</li>
-<li><code>GET /admin/clients</code> → 200 <code>{&quot;clients&quot;:[{&quot;device_id&quot;:&quot;&lt;persistent devices.id&gt;&quot;,&quot;name&quot;:&quot;notch&quot;,&quot;capabilities&quot;:3,&quot;priority&quot;:0}]}</code>, ascending priority; empty list is []. No hashes, credentials, slot IDs, or runtime availability.</li>
-<li><code>POST /admin/clients/{device_id}/push_up</code> and <code>/push_down</code> → 204, no body (including boundary no-ops). Invalid UUID=400, absent client/host=404, DB failure=generic 503. No request body required.</li>
-<li>Admin IDs are stable persistent device UUIDs, never runtime IDs. Device APIs still hide enrollment keys. Runtime selection still accepts an explicit runtime-ID order; translating persisted preference to live runtime identities and delivery remains future work.</li>
+<li>Configure optional <code>ADMIN_TOKEN</code> through <code>env.Load()</code>; local <code>.env</code> loads without overriding process values, including explicit empty values. Missing/empty disables admin access (401). Use a separate high-entropy secret, not a device credential; it need not be a UUID. No token logging or token body/query authentication.</li>
+<li>Exactly one <code>Authorization: Bearer &lt;ADMIN_TOKEN&gt;</code> header is required. Scheme is case-insensitive, token comparison is constant-time and exact. No device DB authentication runs for admin. Invalid/missing/duplicate credentials return generic JSON 401 before handlers/DB work.</li>
+<li><code>GET /admin/clients</code> → <code>200 {&quot;clients&quot;:[{&quot;device_id&quot;:&quot;&lt;persistent devices.id&gt;&quot;,&quot;name&quot;:&quot;notch&quot;,&quot;capabilities&quot;:3,&quot;priority&quot;:0}]}</code> in ascending priority order; empty list is <code>[]</code>. No credentials, hashes, slot IDs, or runtime availability are exposed.</li>
+<li><code>POST /admin/clients/{device_id}/push_up</code> and <code>/push_down</code> → 204 without a body, including successful top/bottom no-ops. Invalid UUID → 400; unknown device or host → 404; DB failure → generic 503. No request body is required.</li>
+<li>These routes deliberately use stable persistent device UUIDs, not public runtime IDs. Device APIs continue hiding enrollment IDs. Runtime selection still accepts an explicit runtime-ID order; translating persisted preferences to live runtime identities and delivery integration remains future work.</li>
 </ul>
 <p>Keep selection testable by passing the order explicitly:</p>
 <pre><code class="hljs language-go"><span class="hljs-keyword">type</span> NotificationOutcome <span class="hljs-type">string</span>
@@ -388,8 +395,12 @@ input[type="checkbox"] { accent-color: var(--accent); margin-right: .4em; }
     credential_hash BYTEA <span class="hljs-keyword">NOT NULL</span> <span class="hljs-keyword">UNIQUE</span>,
     created_at TIMESTAMPTZ <span class="hljs-keyword">NOT NULL</span> <span class="hljs-keyword">DEFAULT</span> now()
 );</code></pre><p>Migration <code>00002_devices.sql</code> renames <code>host_enrollments</code> to <code>devices</code>, preserving every existing ID, name, hash, and timestamp. It adds <code>kind TEXT NOT NULL DEFAULT &#39;host&#39;</code> constrained to <code>host</code>/<code>client</code>, plus <code>capabilities INTEGER NOT NULL DEFAULT 0</code> constrained to the defined mask (0–7). Hosts must have zero capabilities. Fresh installations apply all migrations sequentially; migrations 1 and 2 remain unchanged. Down migration 2 refuses while client rows exist rather than silently deleting clients or converting them into hosts; with only hosts it drops the added fields and restores the old table name.</p>
-<p><code>id</code> is a persistent enrollment key, never a public runtime host or client ID; only protected admin APIs expose it as <code>device_id</code>. Store only the SHA256 hash of the high-entropy opaque UUIDv4 credential, never the raw secret. No slow password hashing is needed for this generated credential. Initialization closes the pgx pool on failure; <code>Init</code> returns <code>*pgxpool.Pool</code> on success and the caller defers <code>pool.Close()</code>. No revocation metadata or revoke endpoints are included.</p>
-<p>Client enrollment configuration and capabilities are persisted now in <code>devices</code>; availability, session viewing, live connections, and runtime public IDs are not stored there. Migration <code>00003_client_priorities.sql</code> persists order in exactly three columns: <code>id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY</code>, <code>priority BIGINT NOT NULL UNIQUE CHECK (priority &gt;= 0)</code>, and <code>device_ref UUID NOT NULL REFERENCES devices(id) ON DELETE CASCADE</code>. There is deliberately <strong>no unique constraint on device_ref</strong>; a nonunique lookup index is included. Only client enrollment inserts slots through the application, exactly once; the FK alone cannot enforce kind. Backfill uses <code>row_number() OVER (ORDER BY created_at, id) - 1</code> for existing clients only, no hosts. Down drops the table. Appends and swaps share the transaction advisory lock. Deletion cascades slots and may leave gaps; slots are not renumbered.</p>
+<p><code>id</code> is a persistent enrollment key, never a public runtime host or client ID; only authenticated admin APIs expose it as <code>device_id</code>. Store only the SHA256 hash of the high-entropy opaque UUIDv4 credential, never the raw secret. No slow password hashing is needed for this generated credential. Initialization closes the pgx pool on failure; <code>Init</code> returns <code>*pgxpool.Pool</code> on success and the caller defers <code>pool.Close()</code>. No revocation metadata or revoke endpoints are included.</p>
+<p>Client enrollment configuration and capabilities are persisted now in <code>devices</code>; availability, session viewing, live connections, and runtime public IDs are not stored there.</p>
+<p>Migration <code>00003_client_priorities.sql</code> creates exactly three columns:</p>
+<pre><code class="hljs language-sql">id <span class="hljs-type">BIGINT</span> GENERATED ALWAYS <span class="hljs-keyword">AS</span> <span class="hljs-keyword">IDENTITY</span> <span class="hljs-keyword">PRIMARY KEY</span>,
+priority <span class="hljs-type">BIGINT</span> <span class="hljs-keyword">NOT NULL</span> <span class="hljs-keyword">UNIQUE</span> <span class="hljs-keyword">CHECK</span> (priority <span class="hljs-operator">&gt;=</span> <span class="hljs-number">0</span>),
+device_ref UUID <span class="hljs-keyword">NOT NULL</span> <span class="hljs-keyword">REFERENCES</span> devices(id) <span class="hljs-keyword">ON</span> <span class="hljs-keyword">DELETE</span> CASCADE</code></pre><p>There is deliberately <strong>no unique constraint on device_ref</strong> (explicit design decision); a nonunique lookup index is included. Only client enrollment inserts slots through the application, exactly once. The FK cannot enforce client kind by itself. Backfill inserts only existing clients with <code>row_number() OVER (ORDER BY created_at, id) - 1</code>; no host rows. Down drops the table. Appends and swaps share the transaction advisory lock; swaps use a single UPDATE CASE on the two slot IDs. Deletion cascades slots and may leave gaps; remaining slots are not renumbered.</p>
 <p>Persist as reliable interaction is implemented:</p>
 <ul>
 <li>Sessions and their host ownership, with persistent ownership/rebinding designed separately from ephemeral public <code>Session.HostID</code>.</li>
@@ -397,7 +408,7 @@ input[type="checkbox"] { accent-color: var(--accent); margin-right: .4em; }
 <li>Event/response IDs needed for deduplication.</li>
 <li>Delivery state if retry/fallback must survive restarts.</li>
 </ul>
-<p>Keep runtime host/client IDs, explicit host activity/client availability, live connections, and current attention/presence ephemeral. After restart, devices have no runtime entry until reporting again. Future frontend connection-presence expiry is separate from the implemented explicit activity/availability; neither implemented registry has heartbeat or expiry.</p>
+<p>Keep runtime host/client IDs, explicit host activity/client availability, live connections, and current attention/presence ephemeral. After restart, devices have no runtime entry until reporting again or, for hosts, registering a session. Future frontend connection-presence expiry is separate from the implemented explicit activity/availability; neither implemented registry has heartbeat or expiry.</p>
 <p>Persisting requests does not by itself restore a dead agent process; an adapter must reconnect and confirm whether a session can still accept responses.</p>
 <h2>8. Authentication and hardened identity</h2>
 <h3>Shared device credential contract (hosts and clients)</h3>
@@ -427,7 +438,7 @@ Hub → Postgres: internal device identities, roles, credential hashes, client c
 <h2>10. Initial verification goals</h2>
 <ol>
 <li>A host reuses its stored credential across reconnects; runtime ID is stable within a hub run and changes after restart. Duplicate names remain separate enrollments.</li>
-<li>A host cannot report activity as another host; future session ownership must also derive from authentication.</li>
+<li>A host cannot report activity as another host; session registration and removal also derive ownership from authentication.</li>
 <li>Viewing session A suppresses A&#39;s redundant notifications, not B&#39;s.</li>
 <li>Unavailable/expired notch falls through to ntfy; tmux is not a frontend destination.</li>
 <li>Reordering preference changes selection without changing presence.</li>

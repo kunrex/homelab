@@ -33,6 +33,25 @@ func TestHostRegistryIdentityAndActivity(t *testing.T) {
 	}
 }
 
+func TestHostRegistryEnsurePreservesActivity(t *testing.T) {
+	registry := NewHostRegistry()
+	enrollment := uuid.New()
+	first := registry.EnsureHost(enrollment, "laptop")
+	if first.Active || first.ID == "" {
+		t.Fatalf("new host must be inactive: %+v", first)
+	}
+	for _, active := range []bool{true, false} {
+		reported := registry.ReportActivity(enrollment, "laptop", active)
+		ensured := registry.EnsureHost(enrollment, "renamed")
+		if reported.ID != first.ID || ensured.ID != first.ID || ensured.Active != active || ensured.Name != "renamed" {
+			t.Fatal("ensuring host changed identity or activity")
+		}
+	}
+	if other := registry.EnsureHost(uuid.New(), "laptop"); other.ID == first.ID {
+		t.Fatal("duplicate name reused host identity")
+	}
+}
+
 func TestHostRegistryConcurrentReports(t *testing.T) {
 	registry := NewHostRegistry()
 	enrollment := uuid.New()
@@ -40,7 +59,11 @@ func TestHostRegistryConcurrentReports(t *testing.T) {
 	ids := make(chan string, 100)
 	for i := range 100 {
 		wg.Go(func() {
+			ensured := registry.EnsureHost(enrollment, "same name")
 			host := registry.ReportActivity(enrollment, "same name", i%2 == 0)
+			if ensured.ID != host.ID {
+				t.Error("ensure and report allocated different IDs")
+			}
 			ids <- host.ID
 			registry.ReportActivity(uuid.New(), "same name", false)
 		})

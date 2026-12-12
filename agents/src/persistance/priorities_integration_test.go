@@ -27,7 +27,7 @@ func TestPriorityEndpointsIntegration(t *testing.T) {
 	ctx := context.Background()
 	store := persistance.NewDeviceStore(pool)
 	const token = "separate-admin-secret"
-	handler := routes.New(store, runtime.NewHostRegistry(), runtime.NewClientRegistry(), token)
+	handler := routes.New(store, runtime.NewHostRegistry(), runtime.NewClientRegistry(), runtime.NewSessionRegistry(), token)
 	request := func(method, path, credential string, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		r := httptest.NewRequest(method, path, nil)
@@ -158,7 +158,7 @@ func TestPriorityEndpointsIntegration(t *testing.T) {
 		t.Fatal("list did not load current persisted client metadata")
 	}
 	// New router/registries retain the same persistent IDs and ordering.
-	handler = routes.New(store, runtime.NewHostRegistry(), runtime.NewClientRegistry(), token)
+	handler = routes.New(store, runtime.NewHostRegistry(), runtime.NewClientRegistry(), runtime.NewSessionRegistry(), token)
 	assertOrder(b, c, d)
 	// The schema deliberately permits repeated device_ref values (application enrollment adds once).
 	if _, err := pool.Exec(ctx, "INSERT INTO client_priorities (priority, device_ref) VALUES (99, $1)", b); err != nil {

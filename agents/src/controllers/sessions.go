@@ -1,0 +1,87 @@
+package controllers
+
+import (
+	"errors"
+	"net/http"
+	"strings"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/kunrex/homelab/agents/src/auth"
+	"github.com/kunrex/homelab/agents/src/models"
+	"github.com/kunrex/homelab/agents/src/persistance"
+	"github.com/kunrex/homelab/agents/src/runtime"
+)
+
+// SessionController handles host-owned runtime session registration and removal.
+type SessionController struct {
+	store    *persistance.DeviceStore
+	hosts    *runtime.HostRegistry
+	sessions *runtime.SessionRegistry
+}
+
+func NewSessionController(store *persistance.DeviceStore, hosts *runtime.HostRegistry, sessions *runtime.SessionRegistry) *SessionController {
+	return &SessionController{store: store, hosts: hosts, sessions: sessions}
+}
+
+// authenticate checks the persisted host role before parsing session IDs or payloads.
+func (c *SessionController) authenticate(w http.ResponseWriter, r *http.Request) (auth.Identity, bool) {
+	if len(r.Header.Values("Authorization")) != 1 {
+		writeJSON(w, http.StatusUnauthorized, models.ErrorResponse{Error: "invalid host credential"})
+
+		return auth.Identity{}, false
+	}
+	identity, err := auth.AuthenticateHost(r.Context(), c.store, r.Header.Get("Authorization"))
+	if err != nil {
+		if errors.Is(err, auth.ErrUnauthorized) {
+			writeJSON(w, http.StatusUnauthorized, models.ErrorResponse{Error: "invalid host credential"})
+		} else {
+			writeJSON(w, http.StatusServiceUnavailable, models.ErrorResponse{Error: "host authentication unavailable"})
+		}
+
+		return auth.Identity{}, false
+	}
+
+	return identity, true
+}
+
+// RegisterSession creates a distinct session without changing the host's activity.
+func (c *SessionController) RegisterSession(w http.ResponseWriter, r *http.Request) {
+	identity, ok := c.authenticate(w, r)
+	if !ok {
+		return
+	}
+	c.registerSession(w, r, identity)
+}
+
+// registerSession validates the authenticated request and builds an explicit public response.
+func (c *SessionController) registerSession(w http.ResponseWriter, r *http.Request, identity auth.Identity) {
+	var request models.RegisterSessionRequest
+	if err := decodeJSON(w, r, &request); err != nil || strings.TrimSpace(request.Agent) == "" {
+		writeJSON(w, http.StatusBadRequest, models.ErrorResponse{Error: "a nonempty agent is required"})
+
+		return
+	}
+	session := identity.RegisterSession(c.hosts, c.sessions, strings.TrimSpace(request.Agent))
+	writeJSON(w, http.StatusCreated, models.SessionResponse{ID: session.ID, HostID: session.HostID, Agent: session.Agent, State: session.State, Summary: session.Summary, UpdatedAt: session.UpdatedAt})
+}
+
+// UnregisterSession ignores the body and does not reveal whether another host owns the ID.
+func (c *SessionController) UnregisterSession(w http.ResponseWriter, r *http.Request) {
+	identity, ok := c.authenticate(w, r)
+	if !ok {
+		return
+	}
+	id, err := uuid.Parse(chi.URLParam(r, "session_id"))
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, models.ErrorResponse{Error: "invalid session ID"})
+
+		return
+	}
+	if !identity.UnregisterSession(c.sessions, id.String()) {
+		writeJSON(w, http.StatusNotFound, models.ErrorResponse{Error: "session not found"})
+
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

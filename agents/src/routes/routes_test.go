@@ -24,7 +24,7 @@ func TestRegisterHealth(t *testing.T) {
 
 func TestRoutes(t *testing.T) {
 	// No database is initialized: healthz is strictly a liveness check.
-	handler := New(nil, runtime.NewHostRegistry(), runtime.NewClientRegistry(), "")
+	handler := New(nil, runtime.NewHostRegistry(), runtime.NewClientRegistry(), runtime.NewSessionRegistry(), "")
 	for _, tt := range []struct {
 		method string
 		path   string
@@ -34,6 +34,8 @@ func TestRoutes(t *testing.T) {
 		{http.MethodGet, "/healthz", http.StatusOK, "ok\n"},
 		{http.MethodPost, "/healthz", http.StatusMethodNotAllowed, ""},
 		{http.MethodGet, "/unknown", http.StatusNotFound, ""},
+		{http.MethodPost, "/sessions/register", http.StatusUnauthorized, "{\"error\":\"invalid host credential\"}\n"},
+		{http.MethodDelete, "/sessions/invalid", http.StatusUnauthorized, "{\"error\":\"invalid host credential\"}\n"},
 	} {
 		t.Run(tt.method+" "+tt.path, func(t *testing.T) {
 			w := httptest.NewRecorder()

@@ -1,5 +1,15 @@
 # Agents
 
+## Integration guides
+
+- [Agent and harness adapters](docs/agent-guide.md): host enrollment, session lifecycle,
+  WebSocket messages, questions/actions, answer receipts, and a Node.js adapter example.
+- [Frontend and client services](docs/client-guide.md): client enrollment/capabilities,
+  availability, SSE events, answering requests, priority administration, and a Node.js SSE example.
+
+Both guides document the implemented API, including errors, authentication, and
+restart/delivery limitations. They distinguish persistent credentials from runtime IDs.
+
 ## Deployment
 
 Requires Docker Buildx, k3s, kubectl with Kustomize support, an installed Tailscale

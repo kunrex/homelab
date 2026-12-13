@@ -76,7 +76,7 @@ func TestSimultaneousColdRoutes(t *testing.T) {
 			t.Fatal("refresh did not finish")
 		}
 	}
-	if calls.Load() != 47 { // 13 + 13 + 6 + 3 + 3 + 9
+	if calls.Load() != 48 { // 13 + 13 + 7 + 3 + 3 + 9
 		t.Fatal(calls.Load())
 	}
 	refill(a)
@@ -86,7 +86,7 @@ func TestSimultaneousColdRoutes(t *testing.T) {
 			t.Fatalf("%s: missing independent cache or refresh not released", path)
 		}
 	}
-	if calls.Load() != 47 {
+	if calls.Load() != 48 {
 		t.Fatal("cache missed", calls.Load())
 	}
 }
@@ -97,7 +97,7 @@ func TestIndependentPayloadsAndQueries(t *testing.T) {
 		calls      int
 		fields     string
 	}{
-		{"/api/stats/current", "current", 6, "updatedAt,rateWindow,fresh,metrics,hardware"},
+		{"/api/stats/current", "current", 7, "updatedAt,rateWindow,fresh,metrics,load,processCount"},
 		{"/api/stats/history?range=12h", "history", 3, "updatedAt,history"},
 		{"/api/stats/services", "services", 9, "updatedAt,fresh,deploymentDataFresh,deployments"},
 	} {
@@ -234,7 +234,7 @@ func TestFailureIsolation(t *testing.T) {
 
 func TestNewRouteValidation(t *testing.T) {
 	for _, path := range []string{
-		"/api/stats/current?range=1h", "/api/stats/services?query=up",
+		"/api/stats/current?range=1h", "/api/stats/current?processCount=1", "/api/stats/current?query=up", "/api/stats/services?query=up",
 		"/api/stats/history?query=up", "/api/stats/history?range=30d",
 		"/api/stats/history?range=1h&range=12h", "/api/stats/history?range=%zz",
 		"/api/stats/current?bad=%zz", "/api/stats/services?range=",

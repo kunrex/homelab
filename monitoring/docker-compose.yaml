@@ -11,6 +11,7 @@ services:
       - /:/rootfs:ro,rslave
     command:
       - '--path.procfs=/host/proc'
+      - '--collector.processes'
       - '--path.rootfs=/rootfs'
       - '--path.sysfs=/host/sys'
       - '--web.listen-address=127.0.0.1:9100'

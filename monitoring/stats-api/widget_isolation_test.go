@@ -8,7 +8,7 @@ import (
 )
 
 func TestNewSourceFailureIsolation(t *testing.T) {
-	for _, source := range []string{"node_load1|", "container_memory_working_set_bytes", "100 * avg_over_time", "count_over_time(((max by", "count_over_time((max by"} {
+	for _, source := range []string{"node_load1|", "node_processes_pids", "container_memory_working_set_bytes", "100 * avg_over_time", "count_over_time(((max by", "count_over_time((max by"} {
 		t.Run(source, func(t *testing.T) {
 			failures := 0
 			a := mockAPI(t, func(w http.ResponseWriter, r *http.Request) {
@@ -22,7 +22,7 @@ func TestNewSourceFailureIsolation(t *testing.T) {
 				fmt.Fprint(w, `{"status":"success","data":{"result":[]}}`)
 			})
 			failedSlot := 2
-			if source != "node_load1|" {
+			if source != "node_load1|" && source != "node_processes_pids" {
 				failedSlot = 5
 			}
 			for pass := 0; pass < 2; pass++ {

@@ -121,12 +121,18 @@ func (a *api) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if slot == 2 {
-		hardware, err := a.hardware(ctx, now)
+		load, err := a.load(ctx, now)
 		if err != nil {
 			fail(err)
 			return
 		}
-		payload["hardware"] = hardware
+		payload["load"] = load
+		processCount, err := a.processCount(ctx, now)
+		if err != nil {
+			fail(err)
+			return
+		}
+		payload["processCount"] = processCount
 	}
 
 	if slot <= 1 || slot == 5 {

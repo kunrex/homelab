@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestHardwareReadings(t *testing.T) {
+func TestLoadReadings(t *testing.T) {
 	for _, empty := range []bool{false, true} {
 		t.Run(fmt.Sprint(empty), func(t *testing.T) {
 			a := mockAPI(t, func(w http.ResponseWriter, r *http.Request) {
@@ -17,15 +17,16 @@ func TestHardwareReadings(t *testing.T) {
 					fmt.Fprint(w, `{"status":"success","data":{"result":[{"value":[0,"42"]}]}}`)
 					return
 				}
-				for _, part := range []string{`job="node"`, `and on(instance)`, `up{job="node"} == 1`, `timestamp(up{job="node"}) > time() - 90`, `node_load1|node_load5|node_load15`, `node_hwmon_temp_celsius|node_thermal_zone_temp|node_hwmon_fan_rpm`} {
+				for _, part := range []string{`job="node"`, `and on(instance)`, `up{job="node"} == 1`, `timestamp(up{job="node"}) > time() - 90`, `node_load1|node_load5|node_load15`, `__name__=~"node_load1|node_load5|node_load15"`} {
 					if !strings.Contains(q, part) {
-						t.Error("missing hardware query constraint", part, q)
+						t.Error("missing load query constraint", part, q)
 					}
 				}
 				if empty { // Missing collectors or a down/stale exporter: the gated query is empty.
 					fmt.Fprint(w, `{"status":"success","data":{"result":[]}}`)
 					return
 				}
+				// Unexpected temperature and fan series must be ignored, even if returned upstream.
 				fmt.Fprint(w, `{"status":"success","data":{"result":[
 					{"metric":{"__name__":"node_load1","instance":"host:9100"},"value":[0,"1.5"]},
 					{"metric":{"__name__":"node_load5","instance":"host:9100"},"value":[0,"NaN"]},
@@ -39,33 +40,43 @@ func TestHardwareReadings(t *testing.T) {
 			})
 			w := request(a, "/api/stats/current")
 			var body struct {
-				Hardware map[string][]hardwareReading
-				Fresh    bool
+				Load  map[string][]loadReading
+				Fresh bool
 			}
 			if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &body) != nil {
 				t.Fatal(w.Code, w.Body.String())
 			}
-			if !body.Fresh || len(body.Hardware) != 5 {
-				t.Fatal("optional hardware must not change five-metric freshness", body)
+			if !body.Fresh || len(body.Load) != 3 || strings.Contains(w.Body.String(), `"hardware"`) {
+				t.Fatal("optional load must not change five-metric freshness or expose hardware", body)
+			}
+			for _, key := range []string{"load1", "load5", "load15"} {
+				if _, ok := body.Load[key]; !ok {
+					t.Fatal("missing hardware field", key, body)
+				}
+			}
+			for _, key := range []string{"temperatures", "fans"} {
+				if _, ok := body.Load[key]; ok {
+					t.Fatal("removed hardware field must not be exposed", key, body)
+				}
 			}
 			if empty {
-				for _, rows := range body.Hardware {
+				for _, rows := range body.Load {
 					if rows == nil || len(rows) != 0 {
 						t.Fatal("missing readings must be empty arrays", body)
 					}
 				}
 				return
 			}
-			h := body.Hardware
-			if len(h["temperatures"]) != 3 || len(h["fans"]) != 2 || len(h["load1"]) != 1 || len(h["load5"]) != 1 || len(h["load15"]) != 1 {
+			h := body.Load
+			if len(h["load1"]) != 1 || len(h["load5"]) != 1 || len(h["load15"]) != 1 {
 				t.Fatal(h)
 			}
-			if *h["load1"][0].Value != 1.5 || h["load5"][0].Value != nil || *h["load15"][0].Value != 0 || h["temperatures"][1].Value != nil || h["fans"][1].Value != nil {
+			if *h["load1"][0].Value != 1.5 || h["load5"][0].Value != nil || *h["load15"][0].Value != 0 {
 				t.Fatal("lost missing/nonfinite/zero distinction", h)
 			}
-			sensor := h["temperatures"][0]
-			if sensor.Metric != "node_hwmon_temp_celsius" || sensor.Labels["instance"] != "host:9100" || sensor.Labels["chip"] != "nvme" || sensor.Labels["sensor"] != "temp1" || h["temperatures"][2].Metric != "node_thermal_zone_temp" || h["temperatures"][2].Labels["zone"] != "0" {
-				t.Fatal("lost sensor identity", h)
+			load := h["load1"][0]
+			if load.Metric != "node_load1" || load.Labels["instance"] != "host:9100" || len(load.Labels) != 1 {
+				t.Fatal("lost load identity or exposed metric name as a label", h)
 			}
 		})
 	}
@@ -174,7 +185,7 @@ func TestWidgetAdditionsCannotPoisonLegacy(t *testing.T) {
 			newCalls, legacyCalls := 0, 0
 			a := mockAPI(t, func(w http.ResponseWriter, r *http.Request) {
 				q := r.URL.Query().Get("query")
-				if strings.Contains(q, "node_load1|") || strings.Contains(q, "container_memory_working_set_bytes") || strings.Contains(q, "[86399s:1m]") {
+				if strings.Contains(q, "node_load1|") || strings.Contains(q, "node_processes_pids") || strings.Contains(q, "container_memory_working_set_bytes") || strings.Contains(q, "[86399s:1m]") {
 					newCalls++
 					if failNew {
 						w.WriteHeader(500)
@@ -200,11 +211,11 @@ func TestWidgetAdditionsCannotPoisonLegacy(t *testing.T) {
 					t.Fatal(path, w.Code, w.Body.String())
 				}
 			}
-			wantNew := 5 // hardware, memory, and three daily queries
+			wantNew := 6 // load, processes, memory, and three daily queries
 			if failNew {
 				wantNew = 2 // Fail before reaching daily queries.
 			}
-			if after := request(a, "/api/stats").Body.String(); after != before || strings.Contains(after, "hardware") || strings.Contains(after, "memoryWorkingSetBytes") || strings.Contains(after, "availabilityDays") || newCalls != wantNew || legacyCalls != 23 {
+			if after := request(a, "/api/stats").Body.String(); after != before || strings.Contains(after, "load") || strings.Contains(after, "processCount") || strings.Contains(after, "memoryWorkingSetBytes") || strings.Contains(after, "availabilityDays") || newCalls != wantNew || legacyCalls != 23 {
 				t.Fatal("legacy cache/query contract changed", before, after, newCalls, legacyCalls)
 			}
 			// A cold legacy refresh must not query either new source, even after failures.

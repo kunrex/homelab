@@ -8,8 +8,10 @@ import (
 	"github.com/kunrex/homelab/agents/src/runtime"
 )
 
-// RegisterRequest registers authenticated frontend answers to runtime requests.
+// RegisterRequest registers frontend answers and host-owned request withdrawal.
 func RegisterRequest(mux chi.Router, store *persistance.DeviceStore, clients *runtime.ClientRegistry, broker *interactions.Broker) {
 	controller := controllers.NewResponseController(store, clients, broker)
 	mux.Post("/requests/{request_id}/responses", controller.Submit)
+	requests := controllers.NewRequestController(store, broker)
+	mux.Delete("/requests/{request_id}", requests.Cancel)
 }

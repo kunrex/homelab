@@ -175,6 +175,13 @@
   `{response_id,request_id,status:"accepted"}` on enqueue, 400 invalid input, 404 missing request, 409 answered/cancelled,
   401 auth failure, 503 DB/queue/disconnected. Enqueue failure returns `{error,response_id,request_id,status:"failed"}`:
   the answer stays terminal/answered (no reopen/retry); adapter must issue a NEW request. SSE failure never rejects an answer.
+- `DELETE /requests/{request_id}` authenticates HOST Bearer before UUID parsing; owning enrollment of the
+  still-registered session only (unknown/foreign/removed 404), no socket/lease required. Atomic pending->cancelled
+  returns 204, repeated owner cancel 204, answered 409 (never undo acceptance); invalid UUID 400, auth 401/DB 503.
+  No session state/time/revision mutation or snapshot. Broker serializes with answers/receipts and sends best-effort
+  request_cancelled `{request_id,session_id}` only on change to deduplicated original attempted + current selected
+  notification/action runtime clients. IDs-only dismissal is safe after capability removal; no broadcast/replay.
+  This event covers explicit withdrawal only, not all lifecycle cancellation; adapter PATCHes next state itself.
 - Agent receives `{"type":"action_response","response":ActionResponse}`. Receipt input
   `{"id":"correlation","type":"response_ack","response_id":"UUID"}` returns
   `{"type":"response_ack","id":"correlation","response_id":"UUID","status":"delivered"}`.

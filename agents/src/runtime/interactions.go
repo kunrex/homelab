@@ -168,6 +168,28 @@ func (r *SessionRegistry) CreateRequest(owner uuid.UUID, sessionID string, lease
 	return request, entry.session, nil
 }
 
+// CancelRequest withdraws only an owning host's pending question, without a lease
+// or session mutation. Ownership is checked before status to hide foreign records.
+func (r *SessionRegistry) CancelRequest(owner uuid.UUID, requestID string) (models.Request, bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	request := r.requests[requestID]
+	if request == nil {
+		return models.Request{}, false, ErrInteractionNotFound
+	}
+	entry, exists := r.sessions[request.request.SessionID]
+	if !exists || entry.owner != owner {
+		return models.Request{}, false, ErrInteractionNotFound
+	}
+	if request.status == models.RequestAnswered {
+		return models.Request{}, false, ErrInteractionConflict
+	}
+	changed := request.status == models.RequestPending
+	request.status = models.RequestCancelled
+
+	return cloneRequest(request.request), changed, nil
+}
+
 type correlationKey struct{ sessionID, id string }
 
 // ValidateResponse checks pending status and typed payload without changing registry state.

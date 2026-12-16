@@ -18,7 +18,7 @@ spec:
     spec:
       initContainers:
       - name: agents-setup
-        image: docker.io/library/agents:v1
+        image: docker.io/library/agents:v2
         imagePullPolicy: IfNotPresent
         args: ["setup"]
         envFrom:

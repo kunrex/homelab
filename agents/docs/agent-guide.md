@@ -70,7 +70,7 @@ A public runtime UUID, even a valid UUIDv4, is not a usable credential.
 All authenticated calls require exactly one header:
 `Authorization: Bearer <host credential>`. Missing, malformed, unknown, duplicate,
 or client-role credentials return 401; DB authentication failures return generic
-503. Authentication runs before session ID/body validation. Send JSON with
+503. Authentication runs before session/request ID or body validation. Send JSON with
 `Content-Type: application/json`: defined fields only, one value, at most 4096
 bytes including trailing whitespace. Required values cannot be omitted/null.
 Validation/size failures are 400, not 413. Bodies on DELETE are ignored.
@@ -83,13 +83,14 @@ Validation/size failures are 400, not 413. Bodies on DELETE are ignored.
 | `POST /sessions/register` | Host | 201 full session below | 400 invalid/missing agent; 401/503 auth. |
 | `PATCH /sessions/{session_id}/state` | Owning host | 200 full session | 400 invalid UUID/state/body; 404 absent/foreign; 401/503 auth. |
 | `DELETE /sessions/{session_id}` | Owning host | 204, empty body | 400 invalid UUID; 404 absent/removed/foreign; 401/503 auth. |
+| `DELETE /requests/{request_id}` | Owning host | 204, empty body (also repeated cancellation) | 400 invalid UUID; 404 unknown/foreign/removed session; 409 already answered; 401/503 auth. |
 | `GET /sessions/{session_id}/ws` | Owning host | 101 upgrade | 400 invalid UUID/incomplete upgrade; 404 absent/foreign; 409 already attached; 401/503 auth; library upgrade checks also apply. |
 
 Client enrollment, availability, capabilities, SSE, answer submission, and all
 admin routes are documented in the [client route catalog](client-guide.md#route-catalog).
 A host credential cannot answer frontend requests or subscribe to frontend SSE.
 There is no generic notification POST, host list, HTTP session list, session GET,
-history query, or explicit individual-request cancellation endpoint.
+or history query.
 
 ### 1. Enroll once, retain the credential
 
@@ -242,6 +243,34 @@ on registration, state changes (including request creation and completion), and
 removal. Completion appears as `idle`; removal drops the session from the list.
 This is SSE-only current state, not question replay or turn-completed notifications.
 See the [snapshot contract](client-guide.md#sessions_snapshot).
+
+### Withdraw a question answered locally
+
+If a human answers directly in the local agent harness, withdraw the pending hub
+question using its hub `request_id` (not the socket correlation label):
+
+```sh
+curl --fail-with-body -sS -X DELETE "$HUB_URL/requests/$REQUEST_ID" \
+  -H "Authorization: Bearer $HOST_CREDENTIAL"
+```
+
+Only the host enrollment owning the request's still-registered session may cancel.
+No WebSocket connection or active lease is required. The body is ignored. Pending
+becomes cancelled with 204; repeated owner cancellation returns 204 without another
+SSE event, so retrying DELETE after an uncertain response is safe. Unknown/foreign
+requests or requests whose session was removed return 404. Already **accepted
+frontend answers** return 409, even if delivery failed: cancellation never undoes
+an answer. Cancellation racing HTTP answer acceptance has exactly one atomic winner;
+if cancellation wins, later answers return 409. Coordinate local input with this
+race rather than assuming withdrawal revokes an already accepted answer.
+
+Cancellation affects only that question: it does not change session state,
+`updated_at`, or inventory revision, publish a session snapshot, or close a socket.
+The adapter must PATCH its next state separately. A best-effort `request_cancelled`
+SSE `{request_id,session_id}` dismisses UI on original attempted recipients plus
+current selected notification/action clients (deduplicated). Disconnected clients
+may miss it; there is no cancellation receipt, replay, or retry delivery. This event
+is only for explicit per-request withdrawal, not every lifecycle cancellation.
 
 ## Answer receipt and completion
 

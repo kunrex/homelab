@@ -71,7 +71,7 @@ Combine bits by addition/OR: 0 none, 1 notify, 2 history, 3 notify+history,
 unknown bits, negative/fractional/string/null/omitted values are rejected. Zero
 is valid. These self-declared capabilities are not trusted administrator-granted
 roles or a public-access security boundary: a client can replace its own bitmap.
-They never turn a host into a client or authorize admin operations.
+They never turn a host into a client or authorize admin operations or request cancellation.
 
 ## Route catalog
 
@@ -95,6 +95,7 @@ Send `Content-Type: application/json`. Normal controller errors are JSON
 | `PATCH /clients/capabilities` | Client | `{capabilities}` integer | 200 `{capabilities}` | 400 validation; 401 auth; 503 auth/update/selection refresh. |
 | `GET /clients/events` | Client | None | 200 SSE | 401 auth; 503 auth/stream manager; 500 unsupported streaming writer, before streaming. |
 | `POST /requests/{request_id}/responses` | Client + current bit 4 | `{action_id,payload}` | 202 `{request_id,response_id,status:"accepted"}` | 400 ID/body/action/payload; 401 auth; 403 capability; 404 unknown request; 409 answered/cancelled; 503 auth or terminal delivery failure. |
+| `DELETE /requests/{request_id}` | Owning **host**, not client | Ignored | 204 pending → cancelled; repeated owner cancellation also 204 | 400 UUID; 401 invalid/missing/client auth; 404 unknown/foreign/removed session; 409 answered; 503 DB auth. |
 | `GET /admin/clients` | Separate admin token | None | 200 `{clients:[...]}` | 401 auth/disabled; 503 DB. |
 | `POST /admin/clients/{device_id}/push_up` | Admin | None needed | 204 | 400 UUID; 401 auth/disabled; 404 missing/host; 503 DB/selection refresh. |
 | `POST /admin/clients/{device_id}/push_down` | Admin | None needed | 204 | Same as push_up. |
@@ -107,7 +108,7 @@ Client credentials cannot use host-authenticated routes.
 
 The live session inventory is SSE-only. There is **no** GET session/request/history endpoint,
 generic HTTP send/notification route, claim endpoint, notification read receipt,
-per-request cancel route, destinations query, or device CRUD/revoke API. Domain
+client-authorized cancellation, destinations query, or device CRUD/revoke API. Domain
 types such as Presence, Receipt, Delivery, and AgentEvent do not imply such routes.
 
 ## Enrollment, availability, and capability replacement
@@ -254,6 +255,30 @@ in your frontend design, not an assumed hub route.
 actions. `notify:false` means present the question without an unsolicited alert;
 `notify:true` means the same device also fills the notification role. Do not
 assume receiving an action question always warrants a notification.
+
+### `request_cancelled`
+
+```json
+{"request_id":"<request UUID>","session_id":"<session UUID>"}
+```
+
+Dismiss the question's action controls and notification by ID. Only explicit
+host `DELETE /requests/{request_id}` withdrawal emits this event, for example
+when a human answers in the local agent harness. It goes to original attempted
+action/notification recipients plus the current selected action/notification
+clients, once per runtime client. It is not a history broadcast or a universal
+event for completion/session-removal cancellation. Original recipients may receive
+this IDs-only dismissal even after their capability is removed; no prompt/action
+parameters are included. Client credentials cannot cancel, even with bit 4.
+
+Delivery is best effort with no replay or cancellation receipt. Duplicate owner
+DELETE succeeds with 204 but does not resend the event. Withdrawal does not change
+session state, `updated_at`, or revision and emits no `sessions_snapshot`; the
+adapter reports its next state separately. Cancellation and answer acceptance
+resolve atomically: if withdrawal wins, later HTTP answers return 409. If an answer
+was already accepted (even if delivery failed), withdrawal returns 409 and never
+undoes it. The owning host can safely retry DELETE after uncertain HTTP results;
+unknown/foreign requests or removed sessions return 404.
 
 ### `response_status`
 
@@ -452,6 +477,7 @@ function onEvent(event) {
     if (value.notify) console.log('Notify:', value.request.prompt);
     console.log('Render offered actions for human:', value.request);
   }
+  if (event.event === 'request_cancelled') console.log('Dismiss question:', value.request_id);
   if (event.event === 'response_status') console.log('Answer status:', value);
   if (event.event === 'connected') {
     inventoryRevision = undefined; // Reset even when reconnecting to the same hub.

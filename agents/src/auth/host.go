@@ -80,6 +80,11 @@ func (h Identity) CreateRequest(sessions *runtime.SessionRegistry, sessionID str
 	return sessions.CreateRequest(h.enrollmentID, sessionID, lease, message.ID, message.Prompt, message.Actions)
 }
 
+// CancelRequest keeps the persistent request owner private to auth and runtime.
+func (h Identity) CancelRequest(sessions *runtime.SessionRegistry, requestID string) (models.Request, bool, error) {
+	return sessions.CancelRequest(h.enrollmentID, requestID)
+}
+
 func (h Identity) AcknowledgeResponse(sessions *runtime.SessionRegistry, sessionID string, lease *runtime.SessionLease, responseID string) (runtime.ResponseNotice, bool, error) {
 	return sessions.AcknowledgeResponse(h.enrollmentID, sessionID, lease, responseID)
 }

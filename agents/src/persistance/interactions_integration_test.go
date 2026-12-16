@@ -35,6 +35,7 @@ func TestInteractionsIntegration(t *testing.T) {
 		return credential
 	}
 	host := enroll(models.DeviceHost, 0)
+	foreignHost := enroll(models.DeviceHost, 0)
 	action := enroll(models.DeviceClient, models.CanGiveAction|models.CanNotify)
 	submitter := enroll(models.DeviceClient, models.CanGiveAction)
 	untouched := enroll(models.DeviceClient, models.CanGiveAction)
@@ -169,10 +170,39 @@ func TestInteractionsIntegration(t *testing.T) {
 		t.Fatal("delivery not confirmed")
 	}
 	rejectWithoutAllocation(path, untouched, `{"action_id":"reply","payload":{"text":"again"}}`, 409)
+	call("DELETE", "/requests/"+ack.RequestID, foreignHost, "", 404)
+	call("DELETE", "/requests/"+ack.RequestID, host, "", 409)
+	for _, credential := range []string{"invalid", action, history, uuid.NewString()} {
+		call("DELETE", "/requests/invalid", credential, "", 401)
+	}
+	call("DELETE", "/requests/invalid", host, "", 400)
+	call("DELETE", "/requests/"+uuid.NewString(), host, "", 404)
+	exchange(`{"id":"cancel-local","type":"request","prompt":"Answered locally?","actions":[{"id":"reply","kind":"reply_text"}]}`, &ack)
+	event(actionEvents, "interaction_request", nil)
+	cancelPath := "/requests/" + ack.RequestID
+	call("DELETE", cancelPath, foreignHost, "", 404)
+	beforeRevision, beforeSessions := sessions.Snapshot()
+	if data := call("DELETE", cancelPath, host, "ignored body", 204); len(data) != 0 {
+		t.Fatal("cancellation returned a body")
+	}
+	var cancelled models.RequestCancelledEvent
+	event(actionEvents, "request_cancelled", &cancelled)
+	if cancelled.RequestID != ack.RequestID || cancelled.SessionID != session.ID {
+		t.Fatalf("cancellation event: %+v", cancelled)
+	}
+	call("DELETE", cancelPath, host, "", 204)
+	call("DELETE", cancelPath, foreignHost, "", 404)
+	afterRevision, afterSessions := sessions.Snapshot()
+	if beforeRevision != afterRevision || !reflect.DeepEqual(beforeSessions, afterSessions) {
+		t.Fatal("cancellation mutated session inventory")
+	}
+	rejectWithoutAllocation(cancelPath+"/responses", untouched, `{"action_id":"reply","payload":{"text":"late"}}`, 409)
 	exchange(`{"id":"q2","type":"request","prompt":"Next?","actions":[{"id":"reply","kind":"reply_text"}]}`, &ack)
 	event(actionEvents, "interaction_request", nil)
 	call("DELETE", "/sessions/"+session.ID, host, "", 204)
 	rejectWithoutAllocation("/requests/"+ack.RequestID+"/responses", untouched, `{"action_id":"reply","payload":{"text":"late"}}`, 409)
+	call("DELETE", cancelPath, host, "", 404)
 	pool.Close()
+	call("DELETE", "/requests/invalid", host, "", 503)
 	call("POST", "/requests/invalid/responses", submitter, "not json", 503)
 }

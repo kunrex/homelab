@@ -139,6 +139,12 @@ type NotificationEvent struct {
 	Prompt    string `json:"prompt"`
 }
 
+// RequestCancelledEvent dismisses an explicitly withdrawn question; public IDs only.
+type RequestCancelledEvent struct {
+	RequestID string `json:"request_id"`
+	SessionID string `json:"session_id"`
+}
+
 type SubmitResponseRequest struct {
 	ActionID string          `json:"action_id"`
 	Payload  json.RawMessage `json:"payload"`

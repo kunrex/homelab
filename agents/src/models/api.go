@@ -82,6 +82,19 @@ type SessionResponse struct {
 	UpdatedAt time.Time  `json:"updated_at"`
 }
 
+// SessionsSnapshot is the complete current inventory, not a historical event log.
+type SessionsSnapshot struct {
+	Revision uint64                 `json:"revision"`
+	Hosts    []SessionsHostResponse `json:"hosts"`
+}
+
+// SessionsHostResponse groups sessions by public runtime host identity.
+type SessionsHostResponse struct {
+	ID       string            `json:"id"`
+	Name     string            `json:"name"`
+	Sessions []SessionResponse `json:"sessions"`
+}
+
 // AgentSocketRequest is one text message (at most 4 KiB). ID is a nonempty,
 // trimmed correlation label, not necessarily a UUID. state_update accepts only
 // working/needs_input; completed must omit state and ends this connection.

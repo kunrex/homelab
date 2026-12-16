@@ -19,7 +19,7 @@ type ResponseController struct {
 }
 
 func NewResponseController(store *persistance.DeviceStore, clients *runtime.ClientRegistry, broker *interactions.Broker) *ResponseController {
-	return &ResponseController{clients: NewClientController(store, clients, nil, nil), broker: broker}
+	return &ResponseController{clients: NewClientController(store, clients, nil, nil, nil), broker: broker}
 }
 
 func (c *ResponseController) Submit(w http.ResponseWriter, r *http.Request) {

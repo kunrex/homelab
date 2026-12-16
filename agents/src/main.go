@@ -31,6 +31,7 @@ func run() error {
 	}
 	defer pool.Close()
 
+	hosts := runtime.NewHostRegistry()
 	sessions := runtime.NewSessionRegistry()
 	agents := transports.NewAgentManager(sessions)
 	defer agents.Close()
@@ -44,6 +45,9 @@ func run() error {
 	frontends.SetChangeHandler(selector.LifecycleChanged)
 
 	broker := interactions.New(sessions, agents, frontends, destinations)
+	views := routing.NewSessionViews(sessions, hosts, destinations, frontends)
+	selector.SetObserversAddedHandler(views.Publish)
+	agents.SetSessionChangeHandler(views.Publish)
 
-	return http.ListenAndServe(":8080", routes.New(store, runtime.NewHostRegistry(), clients, sessions, agents, frontends, selector, config.AdminToken, broker))
+	return http.ListenAndServe(":8080", routes.New(store, hosts, clients, sessions, agents, frontends, selector, config.AdminToken, broker, views))
 }

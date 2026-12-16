@@ -20,10 +20,11 @@ type ClientController struct {
 	clients  *runtime.ClientRegistry
 	events   *transports.ClientManager
 	selector *routing.ClientSelector
+	views    *routing.SessionViews
 }
 
-func NewClientController(store *persistance.DeviceStore, clients *runtime.ClientRegistry, events *transports.ClientManager, selector *routing.ClientSelector) *ClientController {
-	return &ClientController{store: store, clients: clients, events: events, selector: selector}
+func NewClientController(store *persistance.DeviceStore, clients *runtime.ClientRegistry, events *transports.ClientManager, selector *routing.ClientSelector, views *routing.SessionViews) *ClientController {
+	return &ClientController{store: store, clients: clients, events: events, selector: selector, views: views}
 }
 
 // ClientEvents authenticates each connection; identity is never taken from URLs.
@@ -50,6 +51,9 @@ func (c *ClientController) serveClientEvents(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	defer subscription.Close()
+	// Subscribe's lifecycle refresh has published current observer eligibility.
+	// Serve writes connected before draining this subscription's queued snapshot.
+	c.views.Publish()
 	// Once streaming begins, an I/O error must not append a JSON response.
 	_ = subscription.Serve(r.Context(), w)
 }
@@ -139,5 +143,6 @@ func (c *ClientController) ReplaceCapabilities(w http.ResponseWriter, r *http.Re
 	if !refreshDestinations(w, r, c.selector) {
 		return
 	}
+	c.views.Publish()
 	writeJSON(w, http.StatusOK, models.ClientCapabilitiesResponse{Capabilities: *request.Capabilities})
 }

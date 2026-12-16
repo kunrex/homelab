@@ -3,6 +3,7 @@ package routing
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -12,7 +13,7 @@ import (
 
 func TestRefreshWaitTimeoutClearsAndSupersedesInFlight(t *testing.T) {
 	destinations := &runtime.ClientDestinations{}
-	stale := runtime.DestinationSnapshot{NotificationClientID: "old", ActionClientID: "old"}
+	stale := runtime.DestinationSnapshot{NotificationClientID: "old", ActionClientID: "old", ObserverClientIDs: []string{"old-observer"}}
 	destinations.Replace(stale)
 	selector := NewClientSelector(nil, nil, nil, destinations)
 	// Reserve the database gate and generation as an older in-flight query.
@@ -28,13 +29,13 @@ func TestRefreshWaitTimeoutClearsAndSupersedesInFlight(t *testing.T) {
 	if elapsed := time.Since(start); elapsed > time.Second {
 		t.Fatalf("gate wait ignored caller deadline: %v", elapsed)
 	}
-	if got := destinations.Current(); got != (runtime.DestinationSnapshot{}) {
+	if got := destinations.Current(); !reflect.DeepEqual(got, runtime.DestinationSnapshot{}) {
 		t.Fatalf("timeout did not clear destinations: %+v", got)
 	}
 	if err := selector.finishRefresh(context.Background(), 1, stale, nil); err != nil {
 		t.Fatal(err)
 	}
-	if got := destinations.Current(); got != (runtime.DestinationSnapshot{}) {
+	if got := destinations.Current(); !reflect.DeepEqual(got, runtime.DestinationSnapshot{}) {
 		t.Fatalf("old query republished after newer timeout: %+v", got)
 	}
 }
@@ -54,7 +55,7 @@ func TestRefreshCanceledBeforeDatabaseWork(t *testing.T) {
 		if err := selector.Refresh(ctx); !errors.Is(err, context.Canceled) {
 			t.Fatalf("Refresh error = %v; want canceled", err)
 		}
-		if got := destinations.Current(); got != (runtime.DestinationSnapshot{}) {
+		if got := destinations.Current(); !reflect.DeepEqual(got, runtime.DestinationSnapshot{}) {
 			t.Fatalf("cancellation did not clear destinations: %+v", got)
 		}
 		if occupied {
@@ -70,7 +71,7 @@ func TestFinishRefreshPublicationOrder(t *testing.T) {
 	destinations := &runtime.ClientDestinations{}
 	selector := NewClientSelector(nil, nil, nil, destinations)
 	selector.generation = 2
-	latest := runtime.DestinationSnapshot{NotificationClientID: "latest", ActionClientID: "latest"}
+	latest := runtime.DestinationSnapshot{NotificationClientID: "latest", ActionClientID: "latest", ObserverClientIDs: []string{"latest-observer"}}
 	if err := selector.finishRefresh(context.Background(), 2, latest, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +80,7 @@ func TestFinishRefreshPublicationOrder(t *testing.T) {
 		if got := selector.finishRefresh(context.Background(), 1, runtime.DestinationSnapshot{NotificationClientID: "obsolete"}, err); !errors.Is(got, err) {
 			t.Fatalf("obsolete result error = %v; want %v", got, err)
 		}
-		if got := destinations.Current(); got != latest {
+		if got := destinations.Current(); !reflect.DeepEqual(got, latest) {
 			t.Fatalf("obsolete result overwrote newer success: %+v", got)
 		}
 	}
@@ -88,7 +89,7 @@ func TestFinishRefreshPublicationOrder(t *testing.T) {
 	if err := selector.finishRefresh(ctx, 2, latest, nil); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expired success error = %v; want canceled", err)
 	}
-	if got := destinations.Current(); got != (runtime.DestinationSnapshot{}) {
+	if got := destinations.Current(); !reflect.DeepEqual(got, runtime.DestinationSnapshot{}) {
 		t.Fatalf("expired success did not fail closed: %+v", got)
 	}
 	if err := selector.finishRefresh(context.Background(), 2, latest, nil); err != nil {
@@ -97,7 +98,7 @@ func TestFinishRefreshPublicationOrder(t *testing.T) {
 	if err := selector.finishRefresh(context.Background(), 2, latest, queryError); !errors.Is(err, queryError) {
 		t.Fatalf("current query error = %v; want %v", err, queryError)
 	}
-	if got := destinations.Current(); got != (runtime.DestinationSnapshot{}) {
+	if got := destinations.Current(); !reflect.DeepEqual(got, runtime.DestinationSnapshot{}) {
 		t.Fatalf("query failure did not fail closed: %+v", got)
 	}
 }
@@ -145,7 +146,7 @@ func TestLifecycleCallbacksBoundedWhileRefreshGateOccupied(t *testing.T) {
 			if elapsed := time.Since(start); elapsed > time.Second {
 				t.Fatalf("callback blocked beyond caller deadline: %v", elapsed)
 			}
-			if got := destinations.Current(); got != (runtime.DestinationSnapshot{}) {
+			if got := destinations.Current(); !reflect.DeepEqual(got, runtime.DestinationSnapshot{}) {
 				t.Fatalf("callback timeout did not clear destinations: %+v", got)
 			}
 		})

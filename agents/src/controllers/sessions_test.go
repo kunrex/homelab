@@ -13,7 +13,7 @@ import (
 )
 
 func TestSessionRegistrationInvalidPayloads(t *testing.T) {
-	controller := NewSessionController(nil, runtime.NewHostRegistry(), runtime.NewSessionRegistry(), nil)
+	controller := NewSessionController(nil, runtime.NewHostRegistry(), runtime.NewSessionRegistry(), nil, nil)
 	for _, body := range []string{"", "{", "null", "[]", `{}`, `{"agent":null}`, `{"agent":"  "}`, `{"agent":true}`, `{"agent":123}`, `{"agent":"pi"} {}`, `{"agent":"pi","host_id":"forged"}`, `{"agent":"` + strings.Repeat("x", 4096) + `"}`, `{"agent":"pi"}` + strings.Repeat(" ", 4096)} {
 		w := httptest.NewRecorder()
 		r := httptest.NewRequest(http.MethodPost, "/sessions/register", strings.NewReader(body))
@@ -26,7 +26,7 @@ func TestSessionRegistrationInvalidPayloads(t *testing.T) {
 }
 
 func TestSessionRegistrationExplicitResponse(t *testing.T) {
-	controller := NewSessionController(nil, runtime.NewHostRegistry(), runtime.NewSessionRegistry(), nil)
+	controller := NewSessionController(nil, runtime.NewHostRegistry(), runtime.NewSessionRegistry(), nil, nil)
 	w := httptest.NewRecorder()
 	controller.registerSession(w, httptest.NewRequest(http.MethodPost, "/sessions/register", strings.NewReader(`{"agent":" pi "}`)), auth.Identity{})
 	var response models.SessionResponse
@@ -37,7 +37,7 @@ func TestSessionRegistrationExplicitResponse(t *testing.T) {
 }
 
 func TestSessionHandlersAuthenticateFirst(t *testing.T) {
-	controller := NewSessionController(nil, runtime.NewHostRegistry(), runtime.NewSessionRegistry(), nil)
+	controller := NewSessionController(nil, runtime.NewHostRegistry(), runtime.NewSessionRegistry(), nil, nil)
 	for _, handler := range []http.HandlerFunc{controller.RegisterSession, controller.UnregisterSession, controller.UpdateSessionState, controller.AgentSocket} {
 		for _, headers := range [][]string{nil, {"Basic foo"}, {"Bearer invalid"}, {"Bearer d9428888-122b-4aab-8e96-123456789abc", "Bearer d9428888-122b-4aab-8e96-123456789abc"}} {
 			r := httptest.NewRequest(http.MethodPost, "/sessions/invalid", strings.NewReader("not json"))

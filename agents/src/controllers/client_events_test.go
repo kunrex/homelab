@@ -19,7 +19,7 @@ func TestClientEventsRuntimeIdentityAndBlockingHandler(t *testing.T) {
 	clients := runtime.NewClientRegistry()
 	manager := transports.NewClientManager()
 	defer manager.Close()
-	c := NewClientController(nil, clients, manager, nil)
+	c := NewClientController(nil, clients, manager, nil, nil)
 	identity := auth.Identity{}
 	finished := make(chan struct{}, 1)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

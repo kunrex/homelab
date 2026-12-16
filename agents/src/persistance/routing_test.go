@@ -24,5 +24,8 @@ func newIntegrationRouter(store *persistance.DeviceStore, hosts *runtime.HostReg
 	selector := routing.NewClientSelector(store, clients, frontends, destinations)
 	frontends.SetChangeHandler(selector.LifecycleChanged)
 
-	return routes.New(store, hosts, clients, sessions, agents, frontends, selector, token, broker)
+	views := routing.NewSessionViews(sessions, hosts, destinations, frontends)
+	agents.SetSessionChangeHandler(views.Publish)
+
+	return routes.New(store, hosts, clients, sessions, agents, frontends, selector, token, broker, views)
 }

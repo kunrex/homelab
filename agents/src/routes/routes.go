@@ -14,12 +14,12 @@ import (
 )
 
 // New constructs the router and registers its endpoints.
-func New(store *persistance.DeviceStore, hosts *runtime.HostRegistry, clients *runtime.ClientRegistry, sessions *runtime.SessionRegistry, agents *transports.AgentManager, frontends *transports.ClientManager, selector *routing.ClientSelector, adminToken string, broker *interactions.Broker) http.Handler {
+func New(store *persistance.DeviceStore, hosts *runtime.HostRegistry, clients *runtime.ClientRegistry, sessions *runtime.SessionRegistry, agents *transports.AgentManager, frontends *transports.ClientManager, selector *routing.ClientSelector, adminToken string, broker *interactions.Broker, views *routing.SessionViews) http.Handler {
 	mux := chi.NewRouter()
 	RegisterHealth(mux)
 	RegisterHost(mux, store, hosts)
-	RegisterClient(mux, store, clients, frontends, selector)
-	RegisterSession(mux, store, hosts, sessions, agents)
+	RegisterClient(mux, store, clients, frontends, selector, views)
+	RegisterSession(mux, store, hosts, sessions, agents, views)
 	RegisterAdmin(mux, store, selector, adminToken)
 	RegisterRequest(mux, store, clients, broker)
 

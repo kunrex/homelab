@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"slices"
 	"sync"
 
 	"github.com/kunrex/homelab/agents/src/models"
@@ -18,12 +19,16 @@ type DestinationCandidate struct {
 type DestinationSnapshot struct {
 	NotificationClientID string
 	ActionClientID       string
+	ObserverClientIDs    []string
 }
 
 // SelectClientDestinations has no session, active-view, or expiry policy.
 func SelectClientDestinations(candidates []DestinationCandidate) DestinationSnapshot {
 	var result DestinationSnapshot
 	for _, candidate := range candidates {
+		if candidate.Connected && candidate.Capabilities.Has(models.CanShowHistory) {
+			result.ObserverClientIDs = append(result.ObserverClientIDs, candidate.ClientID)
+		}
 		if !candidate.Available || !candidate.Connected {
 			continue
 		}
@@ -38,7 +43,7 @@ func SelectClientDestinations(candidates []DestinationCandidate) DestinationSnap
 	return result
 }
 
-// ClientDestinations publishes the pair atomically; its zero value is empty.
+// ClientDestinations publishes independent destinations and all inventory observers atomically.
 type ClientDestinations struct {
 	mu      sync.RWMutex
 	current DestinationSnapshot
@@ -48,12 +53,16 @@ func (d *ClientDestinations) Current() DestinationSnapshot {
 	d.mu.RLock()
 	defer d.mu.RUnlock()
 
-	return d.current
+	snapshot := d.current
+	snapshot.ObserverClientIDs = slices.Clone(snapshot.ObserverClientIDs)
+
+	return snapshot
 }
 
 func (d *ClientDestinations) Replace(snapshot DestinationSnapshot) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	snapshot.ObserverClientIDs = slices.Clone(snapshot.ObserverClientIDs)
 	d.current = snapshot
 }
 

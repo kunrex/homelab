@@ -33,14 +33,15 @@ type frame struct {
 // AgentManager owns all adopted connections and their two pumps. NewAgentManager starts
 // no goroutines; Close stops connections and waits for both pumps to exit.
 type AgentManager struct {
-	mu          sync.Mutex
-	connections map[string]*connection
-	sessions    *runtime.SessionRegistry
-	ctx         context.Context
-	cancel      context.CancelFunc
-	closed      bool
-	workers     sync.WaitGroup
-	handlers    InteractionHandlers
+	mu             sync.Mutex
+	connections    map[string]*connection
+	sessions       *runtime.SessionRegistry
+	ctx            context.Context
+	cancel         context.CancelFunc
+	closed         bool
+	workers        sync.WaitGroup
+	handlers       InteractionHandlers
+	sessionChanged func()
 }
 
 // NewAgentManager binds live connections to the shared runtime session registry.
@@ -73,6 +74,23 @@ func (m *AgentManager) interactionHandlers() InteractionHandlers {
 // NotifyInteractionChanges runs after registry mutations and outside transport locks.
 func (m *AgentManager) NotifyInteractionChanges() {
 	if handler := m.interactionHandlers().Changed; handler != nil {
+		handler()
+	}
+}
+
+// SetSessionChangeHandler installs the inventory hook once during setup.
+func (m *AgentManager) SetSessionChangeHandler(handler func()) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.sessionChanged = handler
+}
+
+// NotifySessionChanged runs only after successful session mutations, outside all locks.
+func (m *AgentManager) NotifySessionChanged() {
+	m.mu.Lock()
+	handler := m.sessionChanged
+	m.mu.Unlock()
+	if handler != nil {
 		handler()
 	}
 }

@@ -34,7 +34,7 @@ func newSocketFixture(t *testing.T) *socketFixture {
 	sessions := runtime.NewSessionRegistry()
 	manager := transports.NewAgentManager(sessions)
 	t.Cleanup(manager.Close)
-	c := NewSessionController(nil, runtime.NewHostRegistry(), sessions, manager)
+	c := NewSessionController(nil, runtime.NewHostRegistry(), sessions, manager, nil)
 	s := c.sessions.Register(uuid.Nil, "host", "pi")
 	f := &socketFixture{controller: c, session: s, finished: make(chan context.Context, 10), ctx: ctx}
 	mux := chi.NewRouter()

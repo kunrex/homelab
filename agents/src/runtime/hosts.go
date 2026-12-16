@@ -32,6 +32,19 @@ func (r *HostRegistry) EnsureHost(enrollmentID uuid.UUID, name string) models.Ho
 	return host
 }
 
+// NamesSnapshot copies names keyed only by public runtime host ID.
+func (r *HostRegistry) NamesSnapshot() map[string]string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	names := make(map[string]string, len(r.hosts))
+	for _, host := range r.hosts {
+		names[host.ID] = host.Name
+	}
+
+	return names
+}
+
 // ReportActivity allocates an ID on the first report, including an inactive report.
 func (r *HostRegistry) ReportActivity(enrollmentID uuid.UUID, name string, active bool) models.Host {
 	r.mu.Lock()

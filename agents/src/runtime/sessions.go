@@ -24,6 +24,7 @@ type ownedSession struct {
 // SessionRegistry holds runtime-only sessions and private enrollment ownership, without expiry.
 type SessionRegistry struct {
 	mu           sync.Mutex
+	revision     uint64
 	sessions     map[string]ownedSession
 	attachments  map[string]*SessionLease
 	requests     map[string]*interaction
@@ -82,8 +83,22 @@ func (r *SessionRegistry) Register(owner uuid.UUID, hostID, agent string) models
 
 	session := models.Session{ID: uuid.NewString(), HostID: hostID, Agent: agent, State: models.StateIdle, Summary: "", UpdatedAt: time.Now().UTC()}
 	r.sessions[session.ID] = ownedSession{owner: owner, session: session}
+	r.revision++
 
 	return session
+}
+
+// Snapshot returns independent public sessions and their revision under the same lock.
+func (r *SessionRegistry) Snapshot() (uint64, []models.Session) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	sessions := make([]models.Session, 0, len(r.sessions))
+	for _, entry := range r.sessions {
+		sessions = append(sessions, entry.session)
+	}
+
+	return r.revision, sessions
 }
 
 // UpdateState changes only state and server UTC update time for the exact enrollment owner.
@@ -125,6 +140,7 @@ func (r *SessionRegistry) updateState(owner uuid.UUID, id string, lease *Session
 	entry.session.State = state
 	entry.session.UpdatedAt = time.Now().UTC()
 	r.sessions[id] = entry
+	r.revision++
 	if update == "completed" {
 		r.endInteractions(id, nil, true)
 	}
@@ -152,6 +168,7 @@ func (r *SessionRegistry) Unregister(owner uuid.UUID, id string) bool {
 	}
 	r.endInteractions(id, nil, true)
 	delete(r.sessions, id)
+	r.revision++
 	if lease := r.attachments[id]; lease != nil {
 		// Release also locks the registry, so cancel directly while holding this lock.
 		delete(r.attachments, id)

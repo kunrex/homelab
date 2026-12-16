@@ -5,10 +5,16 @@
 - [Agent and harness adapters](docs/agent-guide.md): host enrollment, session lifecycle,
   WebSocket messages, questions/actions, answer receipts, and a Node.js adapter example.
 - [Frontend and client services](docs/client-guide.md): client enrollment/capabilities,
-  availability, SSE events, answering requests, priority administration, and a Node.js SSE example.
+  availability, SSE events (including live host-grouped session inventory), answering
+  requests, priority administration, and a Node.js SSE example.
 
 Both guides document the implemented API, including errors, authentication, and
 restart/delivery limitations. They distinguish persistent credentials from runtime IDs.
+
+History-capable clients (bit 2) receive full `sessions_snapshot` updates on the existing
+SSE stream, independently of availability and notification/action selection. There is
+no HTTP session-list route or durable history/replay; frontends replace their inventory
+using the snapshot revision and reset revision tracking on each `connected` event.
 
 ## Deployment
 

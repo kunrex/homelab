@@ -10,8 +10,8 @@ import (
 )
 
 // RegisterClient registers trusted enrollment and authenticated client configuration/reporting.
-func RegisterClient(mux chi.Router, store *persistance.DeviceStore, clients *runtime.ClientRegistry, events *transports.ClientManager, selector *routing.ClientSelector) {
-	controller := controllers.NewClientController(store, clients, events, selector)
+func RegisterClient(mux chi.Router, store *persistance.DeviceStore, clients *runtime.ClientRegistry, events *transports.ClientManager, selector *routing.ClientSelector, views *routing.SessionViews) {
+	controller := controllers.NewClientController(store, clients, events, selector, views)
 	mux.Get("/clients/events", controller.ClientEvents)
 	mux.Post("/clients/register", controller.RegisterClient)
 	mux.Post("/clients/availability", controller.ReportAvailability)

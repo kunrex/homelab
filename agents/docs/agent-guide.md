@@ -88,7 +88,7 @@ Validation/size failures are 400, not 413. Bodies on DELETE are ignored.
 Client enrollment, availability, capabilities, SSE, answer submission, and all
 admin routes are documented in the [client route catalog](client-guide.md#route-catalog).
 A host credential cannot answer frontend requests or subscribe to frontend SSE.
-There is no generic notification POST, host list, session list, session GET,
+There is no generic notification POST, host list, HTTP session list, session GET,
 history query, or explicit individual-request cancellation endpoint.
 
 ### 1. Enroll once, retain the credential
@@ -236,7 +236,12 @@ If the same device fills both roles, it receives one `interaction_request` with
 with `notify:false` and a notification `{session_id,request_id,prompt}`. An absent
 role gets nothing. **`request_ack` means recorded, not delivered/read.** Requests
 remain pending with no recipients, and later frontend connection does not replay
-or retry them. There are no turn-completed notifications or state-change broadcasts.
+or retry them. Independently, all connected history-capable frontends receive
+full `sessions_snapshot` inventories grouped by runtime host ID and host name
+on registration, state changes (including request creation and completion), and
+removal. Completion appears as `idle`; removal drops the session from the list.
+This is SSE-only current state, not question replay or turn-completed notifications.
+See the [snapshot contract](client-guide.md#sessions_snapshot).
 
 ## Answer receipt and completion
 

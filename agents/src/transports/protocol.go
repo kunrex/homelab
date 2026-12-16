@@ -56,6 +56,9 @@ func (c *connection) readPump() {
 			default:
 				interactionErr = runtime.ErrInvalidInteraction
 			}
+			if interactionErr == nil && request.Type == "request" {
+				c.manager.NotifySessionChanged()
+			}
 			if interactionErr != nil {
 				response = models.AgentSocketError{Type: "error", ID: request.ID, Error: "interaction unavailable or invalid"}
 			}
@@ -75,6 +78,7 @@ func (c *connection) readPump() {
 			return
 		}
 		c.manager.NotifyInteractionChanges()
+		c.manager.NotifySessionChanged()
 		response := models.SessionResponse{ID: session.ID, HostID: session.HostID, Agent: session.Agent, State: session.State, Summary: session.Summary, UpdatedAt: session.UpdatedAt}
 		completed := request.Type == "completed"
 		if c.send(models.AgentSocketAck{Type: "ack", ID: request.ID, Session: response}, completed) != nil {

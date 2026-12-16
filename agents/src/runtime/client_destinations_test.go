@@ -22,17 +22,17 @@ func TestSelectClientDestinations(t *testing.T) {
 		candidates []DestinationCandidate
 		want       DestinationSnapshot
 	}{
-		{"independent roles", []DestinationCandidate{history, notify, action, both}, DestinationSnapshot{"notify", "action"}},
-		{"action first", []DestinationCandidate{action, notify, both}, DestinationSnapshot{"notify", "action"}},
-		{"reordered same device", []DestinationCandidate{both, notify, action}, DestinationSnapshot{"both", "both"}},
+		{"independent roles", []DestinationCandidate{history, notify, action, both}, DestinationSnapshot{NotificationClientID: "notify", ActionClientID: "action", ObserverClientIDs: []string{"history"}}},
+		{"action first", []DestinationCandidate{action, notify, both}, DestinationSnapshot{NotificationClientID: "notify", ActionClientID: "action"}},
+		{"reordered same device", []DestinationCandidate{both, notify, action}, DestinationSnapshot{NotificationClientID: "both", ActionClientID: "both"}},
 		{"availability and connection required", []DestinationCandidate{unavailable, disconnected, notify}, DestinationSnapshot{NotificationClientID: "notify"}},
-		{"action without notify", []DestinationCandidate{history, action}, DestinationSnapshot{ActionClientID: "action"}},
-		{"history never eligible", []DestinationCandidate{history}, DestinationSnapshot{}},
+		{"action without notify", []DestinationCandidate{history, action}, DestinationSnapshot{ActionClientID: "action", ObserverClientIDs: []string{"history"}}},
+		{"history observes without selecting roles", []DestinationCandidate{history}, DestinationSnapshot{ObserverClientIDs: []string{"history"}}},
 		{"empty", nil, DestinationSnapshot{}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			before := append([]DestinationCandidate(nil), tt.candidates...)
-			if got := SelectClientDestinations(tt.candidates); got != tt.want {
+			if got := SelectClientDestinations(tt.candidates); !reflect.DeepEqual(got, tt.want) {
 				t.Fatalf("got %+v, want %+v", got, tt.want)
 			}
 			if !reflect.DeepEqual(before, tt.candidates) {
@@ -49,7 +49,7 @@ func TestClientDestinationsAtomicPair(t *testing.T) {
 		wg.Go(func() {
 			for range 1000 {
 				destinations.Select([]DestinationCandidate{{ClientID: "one", Capabilities: models.CanNotify | models.CanGiveAction, Available: true, Connected: true}})
-				destinations.Replace(DestinationSnapshot{"two", "two"})
+				destinations.Replace(DestinationSnapshot{NotificationClientID: "two", ActionClientID: "two"})
 				current := destinations.Current()
 				if current.NotificationClientID != current.ActionClientID {
 					t.Errorf("torn pair: %+v", current)

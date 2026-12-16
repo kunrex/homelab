@@ -163,6 +163,7 @@ func (r *SessionRegistry) CreateRequest(owner uuid.UUID, sessionID string, lease
 	entry.session.State = models.StateNeedsInput
 	entry.session.UpdatedAt = time.Now().UTC()
 	r.sessions[sessionID] = entry
+	r.revision++
 
 	return request, entry.session, nil
 }

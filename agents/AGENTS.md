@@ -8,8 +8,26 @@
 - `src/runtime`: pure global client destinations selection and concurrency-safe in-memory host/client/session registries; no HTTP or database dependencies.
   `ClientDestinations` atomically publishes NotificationClientID + ActionClientID (public runtime IDs). Each role independently
   selects the first available AND SSE-connected client in persisted priority order with CanNotify / CanGiveAction respectively.
-  CanShowHistory never grants eligibility; one client may fill both roles; empty IDs mean none. No session selection,
+  CanShowHistory never grants notification/action eligibility; one client may fill both roles; empty IDs mean none.
+  The same atomic snapshot includes copied ObserverClientIDs for ALL connected CanShowHistory clients, regardless
+  of availability/priority. Replace and Current deep-copy the observer slice; latest selector failure clears it too. No session selection,
   active-view suppression, or expiry. Interaction delivery consumes this snapshot; presence remains a future model.
+- `src/routing/session_views.go`: SessionViews builds explicit api.go SessionsSnapshot responses and broadcasts
+  sessions_snapshot on the existing SSE stream to the current observers, with no DB work or locks held over Send.
+  SessionRegistry.Snapshot atomically copies public sessions + uint64 revision; increments on successful Register,
+  UpdateState/UpdateAttachedState (including repeated/completed), CreateRequest, and Unregister only.
+  HostRegistry.NamesSnapshot copies runtime-ID->name; read sessions before names (EnsureHost precedes Register).
+  Hosts with sessions only, sorted name/ID; sessions sorted ID; empty hosts is []. All six SessionResponse fields.
+  Controllers publish after successful HTTP session mutations, subscription creation, and capability refresh;
+  main installs AgentManager.SetSessionChangeHandler(views.Publish) for successful socket state/request mutations.
+  Main installs selector.SetObserversAddedHandler(views.Publish): newly eligible observers get inventory when
+  the latest successful refresh actually publishes them, even if subscribe/capability refresh was superseded.
+  This callback runs outside BOTH publishMu and the DB gate (Send eviction can re-enter Refresh); no auth-time
+  capability fallback. Only observer ID additions trigger it, not removals/reordering or role-only changes.
+  First frame remains connected; initial snapshot is queued after Subscribe's lifecycle refresh. All histories
+  get broadcasts, not just selected clients. Frontends replace inventory, ignore duplicate/older revisions, and
+  reset revision on EVERY connected event (counter resets after restart). No GET /sessions, migrations, replay,
+  deltas, heartbeat, turn_completed events, or changes to global notification/action semantics.
 - `src/routing`: concrete ClientSelector orchestration joins persistent device IDs/capabilities/order to ClientRegistry.Snapshot
   and ClientManager.ConnectedClientIDs. Refresh serializes DB work through a context-aware gate; waiting plus DB work
   has a five-second timeout (or shorter caller deadline). Only the latest invocation may publish; its DB failure or
@@ -85,7 +103,7 @@
   buffering, or generic HTTP send endpoint. Interaction events use Send; global destinations refresh through the optional lifecycle
   hook; attach/disconnect never changes availability/views.
 - `src/routes`: Chi wiring only; register controller functions/methods, not handler closures or response helpers.
-- Route registration functions are called by `New(store, hosts, clients, sessions, agents, frontends, selector, adminToken, broker)`; put purpose comments above declarations.
+- Route registration functions are called by `New(store, hosts, clients, sessions, agents, frontends, selector, adminToken, broker, views)`; put purpose comments above declarations.
 - `RegisterHost` registers only `POST /hosts/register` (201, credential only) and `POST /hosts/activity`
   (Bearer auth, required boolean `active`, 200 with runtime `id`, `name`, `active`). API responses/errors are JSON.
   Do not add list/admin/revoke endpoints or accept caller-supplied host identity.
@@ -107,7 +125,8 @@
   unknown/removed/wrong owner is 404. Updates preserve identity/summary and host activity. Repeated updates are allowed.
   Domain states retain idle/paused; needs_action is replaced by needs_input. Standalone needs_input updates remain
   state-only for compatibility; only WS request creates interactions. turn_completed events are not implemented.
-  No session DB storage/migrations, expiry, activity-driven removal, or session list/event endpoints yet.
+  No session DB storage/migrations, expiry, activity-driven removal, or session list HTTP endpoint.
+  Current inventory is delivered only as sessions_snapshot on /clients/events to CanShowHistory observers.
   Authentication precedes validation; invalid/missing/client credentials are 401, DB authentication failures generic 503.
 - `GET /sessions/{session_id}/ws` attaches one interaction-scoped agent socket to an existing session.
   Host Bearer authentication and atomic private ownership/reservation checks precede upgrade: 401 invalid/client,

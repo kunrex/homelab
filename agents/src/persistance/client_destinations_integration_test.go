@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -27,7 +28,7 @@ func TestGlobalClientDestinationsIntegration(t *testing.T) {
 	destinations := &runtime.ClientDestinations{}
 	selector := routing.NewClientSelector(store, clients, manager, destinations)
 	manager.SetChangeHandler(selector.LifecycleChanged)
-	handler := routes.New(store, runtime.NewHostRegistry(), clients, runtime.NewSessionRegistry(), nil, manager, selector, "admin", nil)
+	handler := routes.New(store, runtime.NewHostRegistry(), clients, runtime.NewSessionRegistry(), nil, manager, selector, "admin", nil, nil)
 	request := func(method, path, body, token string, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -68,7 +69,7 @@ func TestGlobalClientDestinationsIntegration(t *testing.T) {
 	}
 	check := func(notification, action string) {
 		t.Helper()
-		if got := destinations.Current(); got != (runtime.DestinationSnapshot{NotificationClientID: notification, ActionClientID: action}) {
+		if got := destinations.Current(); got.NotificationClientID != notification || got.ActionClientID != action {
 			t.Fatalf("destinations: %+v; want %q / %q", got, notification, action)
 		}
 	}
@@ -127,7 +128,7 @@ func TestGlobalClientDestinationsIntegration(t *testing.T) {
 		t.Fatal("one subscription removed another")
 	}
 	second.Close()
-	if isolatedDestinations.Current() != (runtime.DestinationSnapshot{}) {
+	if !reflect.DeepEqual(isolatedDestinations.Current(), runtime.DestinationSnapshot{}) {
 		t.Fatal("last disconnect retained destination")
 	}
 	// Capability changes before runtime allocation still refresh without allocating.

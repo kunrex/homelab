@@ -1,6 +1,42 @@
 # Agent Hub — Go Handoff
 
-Authoritative design incorporating approved host and client enrollment: shared persistent device credentials/roles, persistent client capability replacement, and ephemeral runtime host activity/client availability. These APIs, runtime-only session registration/unregistration and state updates, persistent client priority slots and token-protected priority administration, persistence initialization, and global independent notification/action destinations selection are implemented; interaction-scoped agent WebSocket state updates/completion and authenticated frontend SSE transport are also implemented. Runtime question payloads, frontend answers, and adapter receipt feedback are now implemented as described in the current interaction contract below. Browser login and frontend session-view/connection-presence aggregation remain future work. Server/native SSE frontends use client Bearer headers; browser login is not a prerequisite. This supersedes earlier persistent-public-ID, JWT, and heartbeat proposals.
+Authoritative design incorporating approved host and client enrollment: shared persistent device credentials/roles, persistent client capability replacement, and ephemeral runtime host activity/client availability. These APIs, runtime-only session registration/unregistration and state updates, persistent client priority slots and token-protected priority administration, persistence initialization, and global independent notification/action destinations selection are implemented; interaction-scoped agent WebSocket state updates/completion and authenticated frontend SSE transport are also implemented. Runtime question payloads, frontend answers, and adapter receipt feedback are now implemented as described in the current interaction contract below. Live session inventory is now available through SSE as described below; browser login and connection-presence aggregation remain future work. Server/native SSE frontends use client Bearer headers; browser login is not a prerequisite. This supersedes earlier persistent-public-ID, JWT, and heartbeat proposals.
+
+## Current implemented live session inventory (supersedes historical no-feed statements)
+
+`CanShowHistory` (bit 2) subscribes ALL connected clients to `sessions_snapshot` on the existing
+`GET /clients/events` stream, independently of explicit availability, priority, and global notification/action
+selection (those roles are unchanged). First frame is still `connected`; a full current snapshot follows,
+and successful registration, state updates (HTTP/WS, including repeated updates and completed->idle), WS
+request creation (needs_input), and removal publish another full snapshot. Capability refresh updates observers
+from current persisted values; newly enabled connected observers get a snapshot, revoked observers get no future sends.
+
+Shape: `{revision:uint64,hosts:[{id:<runtime host ID>,name:<host name>,sessions:[SessionResponse]}]}`.
+All six public session fields are present, no internal enrollment IDs. Only hosts with current sessions appear;
+hosts sort by name then ID, sessions by ID, and empty hosts is `[]`. Frontends REPLACE the list, retain the highest
+revision, ignore duplicates/older publications, and reset revision tracking on EVERY new `connected` event,
+accepting the first snapshot even at revision zero. Revision is process-local and resets at restart.
+Concurrent publications may reorder; this is not a historical event log or request replay.
+
+SessionRegistry revision and copied sessions are captured under its existing mutex; increment on each successful
+Register, UpdateState/UpdateAttachedState, CreateRequest, and Unregister, never invalid inputs or response receipt.
+HostRegistry.NamesSnapshot is a pure copied runtime-ID/name map; read sessions first, then names because EnsureHost
+precedes Register. `routing.SessionViews` maps explicit API objects, sorts, and sends to the copied observers from
+ClientDestinations.Current without DB queries or locks held across Send/lifecycle callbacks. DestinationSnapshot
+includes ObserverClientIDs, deep-copied on Current/Replace and atomically published/cleared with the role IDs by
+the existing selector generation logic. AgentManager's separate SetSessionChangeHandler hook runs after successful
+socket state/request mutations, outside transport/runtime locks; existing interaction Changed remains failure flushing.
+Controllers publish after HTTP mutations, Subscribe (before Serve; connected is written before queued inventory),
+and capability replacement refresh. Main also installs selector.SetObserversAddedHandler(views.Publish):
+newly eligible observers receive current inventory when the latest successful refresh publishes their IDs,
+even if the original subscribe/grant refresh was superseded. No authentication-time capability fallback.
+Only observer-set additions notify, not failed/stale refreshes, removals, ordering, or role changes. The callback
+runs outside both the publication mutex and DB serialization gate, since Send eviction may re-enter Refresh.
+A new subscription or observer publication may cause harmless duplicate snapshots to other observers.
+
+No new HTTP routes, GET /sessions, migrations, deltas, heartbeat, durable history/replay, or turn_completed event.
+Disconnect alone neither completes nor unregisters. Existing bounded queue/eviction and fail-closed selector semantics
+apply, and capability revocation cannot recall already queued/in-flight data. See docs/client-guide.md for integration.
 
 ## Current implemented interaction contract
 

@@ -2,7 +2,7 @@
 
 This guide is for a native frontend, notification bridge, or frontend **service**
 that connects to the hub. It documents implemented APIs, not future browser login
-or history features. For agent-side question creation and receipts, see the
+or durable history features. For agent-side question creation and receipts, see the
 [agent guide](agent-guide.md); for installation, see the [README](../README.md).
 
 ## Contents
@@ -63,7 +63,7 @@ Capabilities are an explicit integer bitmap, not a list of strings or booleans:
 | Bit | Name | Current effect |
 | --- | --- | --- |
 | 1 | `CanNotify` | Eligible for global unsolicited notification selection. |
-| 2 | `CanShowHistory` | Describes presentation support; no history API or history broadcast exists. |
+| 2 | `CanShowHistory` | Receives live `sessions_snapshot` inventory on SSE, regardless of availability; no durable history API. |
 | 4 | `CanGiveAction` | Eligible for action selection; also required by response submission using the current DB value. |
 
 Combine bits by addition/OR: 0 none, 1 notify, 2 history, 3 notify+history,
@@ -105,7 +105,7 @@ All host-side routes—`POST /hosts/register`, `POST /hosts/activity`,
 in the [agent route catalog](agent-guide.md#http-setup-and-route-catalog).
 Client credentials cannot use host-authenticated routes.
 
-There is **no** GET session/request/history endpoint, client-facing session list,
+The live session inventory is SSE-only. There is **no** GET session/request/history endpoint,
 generic HTTP send/notification route, claim endpoint, notification read receipt,
 per-request cancel route, destinations query, or device CRUD/revoke API. Domain
 types such as Presence, Receipt, Delivery, and AgentEvent do not imply such routes.
@@ -173,7 +173,9 @@ curl --fail-with-body -sS -X PATCH "$HUB_URL/clients/capabilities" \
 
 This is replacement, not OR/merge; zero clears all bits. It persists without
 allocating a runtime ID or changing availability, identity, or credential, and
-refreshes the global destination pair. Capabilities are read from DB, not cached
+refreshes the global destinations and inventory observer set. A connected client
+gaining bit 2 receives a current snapshot; removing it stops future inventory sends.
+Capabilities are read from DB, not cached
 in runtime registries. A connected stream does not retain an old right to submit
 answers: each response POST checks the then-current DB capability.
 
@@ -201,6 +203,35 @@ not message boundaries. The following is the complete implemented event set.
 
 `{"client_id":"<runtime client UUID>"}` is a handshake, not a replay snapshot or
 availability acknowledgement. Every subscription receives its own first frame.
+
+### `sessions_snapshot`
+
+All connected clients with **bit 2**, including unavailable clients and every
+subscription under their credential, receive the complete current session inventory.
+It is independent of priority and the selected notification/action destinations.
+An initial snapshot follows `connected`; successful session registration, state
+updates (HTTP or WebSocket, including repeated updates and completion), question
+creation (`needs_input`), and removal trigger fresh snapshots. Completion stores
+`idle`, not `completed`. Disconnect alone does not remove or complete a session.
+
+```json
+{"revision":12,"hosts":[{"id":"<runtime host UUID>","name":"workstation","sessions":[{"id":"<session UUID>","host_id":"<runtime host UUID>","agent":"pi","state":"working","summary":"","updated_at":"<server UTC timestamp>"}]}]}
+```
+
+**Replace the entire displayed inventory**, not append events. Only hosts with
+current sessions appear, grouped by runtime host ID (names need not be unique).
+Hosts sort by name then ID; sessions sort by ID. Removing the last session yields
+`{"revision":13,"hosts":[]}`. All lists are arrays, never null. Enrollment IDs,
+credentials, host activity, questions, and answers are not part of this event.
+
+`revision` is an unsigned 64-bit process-local counter, captured atomically with
+the session list. Concurrent publications can arrive out of order or repeat.
+Reset your cached revision **on every `connected` event**, accept the first
+snapshot even at revision 0, then ignore revisions less than or equal to the last
+applied revision. Revisions reset on hub restart; they are not SSE event IDs or
+replay cursors. Use lossless integer parsing if your client needs the full uint64
+range. Capability revocation stops future sends, not data already queued/in flight;
+clear your own cached display when disabling history support.
 
 ### `notification`
 
@@ -247,13 +278,15 @@ Once streaming starts, failures end the stream rather than append JSON errors.
 
 There are no SSE `id` fields, `retry` directives, heartbeat comments, durable
 buffers, replay, or `Last-Event-ID` support. Reconnection is your client's job
-and starts with a new `connected` event, not old questions/statuses. Use bounded
+and starts with a new `connected` event and a fresh inventory for bit 2, not old
+questions/statuses. Use bounded
 backoff and proxy settings appropriate for an idle long-lived stream. Keep parsing
 fast; offload slow rendering/integration work. One stream remaining connected
 retains selection eligibility when another disconnects.
 
-No event is emitted for every working/needs_input/completed state change. There
-is no turn-completed event, history broadcast, or general session snapshot feed.
+`sessions_snapshot` is current state reconciliation, not historical replay or a
+turn-completed notification. Bit 2 alone never receives interaction questions,
+notifications, or answer statuses intended for other clients.
 
 ## Global destination selection
 
@@ -270,7 +303,7 @@ is global, not per session, and has no active-view suppression, expiry, or claim
   no recipients and still be acknowledged successfully to its agent.
 
 Delivery is attempted once using the current pair. No fallback, escalation,
-history broadcast, or redispatch occurs when a frontend later connects or becomes
+question broadcast, or redispatch occurs when a frontend later connects or becomes
 available. Selection refreshes after configuration/availability/reorder changes
 and first attach/last disconnect; a failed latest refresh clears the pair. It
 selects attempted destinations, not confirmed human attention or delivery.
@@ -411,6 +444,7 @@ export async function submit(requestID, actionID, payload) {
   return post(`/requests/${requestID}/responses`,
     { action_id: actionID, payload }, AbortSignal.timeout(10000));
 }
+let inventoryRevision;
 function onEvent(event) {
   const value = JSON.parse(event.data);
   if (event.event === 'notification') console.log('Notify:', value.prompt);
@@ -419,7 +453,15 @@ function onEvent(event) {
     console.log('Render offered actions for human:', value.request);
   }
   if (event.event === 'response_status') console.log('Answer status:', value);
-  if (event.event === 'connected') console.log('Runtime client:', value.client_id);
+  if (event.event === 'connected') {
+    inventoryRevision = undefined; // Reset even when reconnecting to the same hub.
+    console.log('Runtime client:', value.client_id);
+  }
+  if (event.event === 'sessions_snapshot' &&
+      (inventoryRevision === undefined || value.revision > inventoryRevision)) {
+    inventoryRevision = value.revision;
+    console.log('Replace displayed hosts/sessions:', value.hosts);
+  }
 }
 try {
   await post('/clients/availability', { available: true }, stop.signal);
@@ -465,8 +507,9 @@ try {
   by design; coordinate your frontend's UI work if sharing a credential.
 - Treat `connected` as handshake only, not a list of pending questions. Persisting
   your own UI data does not make hub requests durable or reconstruct missing events.
-- Do not interpret history bit 2 as access to history endpoints or broadcasts.
-  Do not infer completion from stream loss or expect cancellation/state SSE events.
+- Bit 2 receives current inventory, not durable history or pending questions.
+  Replace the list using revision ordering; reset the revision on every `connected`.
+  Do not infer completion from stream loss or expect turn-completed events.
 - Handle validation 400, role/auth 401, capability 403, unknown 404, terminal 409,
   and 500/503 separately. Never blindly retry an answer, enrollment, or priority
   move after an uncertain response. Safe recovery may need a new agent question.

@@ -10,6 +10,7 @@ import (
 	"github.com/kunrex/homelab/agents/src/auth"
 	"github.com/kunrex/homelab/agents/src/models"
 	"github.com/kunrex/homelab/agents/src/persistance"
+	"github.com/kunrex/homelab/agents/src/routing"
 	"github.com/kunrex/homelab/agents/src/runtime"
 	"github.com/kunrex/homelab/agents/src/transports"
 )
@@ -20,10 +21,11 @@ type SessionController struct {
 	hosts    *runtime.HostRegistry
 	sessions *runtime.SessionRegistry
 	agents   *transports.AgentManager
+	views    *routing.SessionViews
 }
 
-func NewSessionController(store *persistance.DeviceStore, hosts *runtime.HostRegistry, sessions *runtime.SessionRegistry, manager *transports.AgentManager) *SessionController {
-	return &SessionController{store: store, hosts: hosts, sessions: sessions, agents: manager}
+func NewSessionController(store *persistance.DeviceStore, hosts *runtime.HostRegistry, sessions *runtime.SessionRegistry, manager *transports.AgentManager, views *routing.SessionViews) *SessionController {
+	return &SessionController{store: store, hosts: hosts, sessions: sessions, agents: manager, views: views}
 }
 
 // authenticate checks the persisted host role before parsing session IDs or payloads.
@@ -65,6 +67,7 @@ func (c *SessionController) registerSession(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	session := identity.RegisterSession(c.hosts, c.sessions, strings.TrimSpace(request.Agent))
+	c.views.Publish()
 	writeJSON(w, http.StatusCreated, sessionResponse(session))
 }
 
@@ -104,6 +107,7 @@ func (c *SessionController) UpdateSessionState(w http.ResponseWriter, r *http.Re
 	if c.agents != nil {
 		c.agents.NotifyInteractionChanges()
 	}
+	c.views.Publish()
 	writeJSON(w, http.StatusOK, sessionResponse(session))
 }
 
@@ -127,5 +131,6 @@ func (c *SessionController) UnregisterSession(w http.ResponseWriter, r *http.Req
 	if c.agents != nil {
 		c.agents.NotifyInteractionChanges()
 	}
+	c.views.Publish()
 	w.WriteHeader(http.StatusNoContent)
 }

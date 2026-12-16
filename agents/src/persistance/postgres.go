@@ -10,10 +10,10 @@ import (
 	"github.com/kunrex/homelab/agents/src/migrations"
 )
 
-// Init verifies the connection and applies pending migrations before returning the pool.
+// Init opens a pool and verifies connectivity without applying migrations.
 func Init(databaseURL string) (*pgxpool.Pool, error) {
 	if databaseURL == "" {
-		return nil, fmt.Errorf("DATABASE_URL is required")
+		return nil, fmt.Errorf("database connection is required")
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -27,16 +27,20 @@ func Init(databaseURL string) (*pgxpool.Pool, error) {
 
 		return nil, fmt.Errorf("ping Postgres: %w", err)
 	}
+
+	return pool, nil
+}
+
+// Setup applies pending embedded SQL migrations to an existing database.
+func Setup(pool *pgxpool.Pool) error {
 	// Closing the temporary SQL adapter releases its resources, not the caller's pool.
 	adapter := stdlib.OpenDBFromPool(pool)
 	// Migrations are not constrained by the connection-check timeout.
-	err = migrations.Apply(adapter)
+	err := migrations.Apply(adapter)
 	_ = adapter.Close()
 	if err != nil {
-		pool.Close()
-
-		return nil, fmt.Errorf("apply Postgres migrations: %w", err)
+		return fmt.Errorf("apply Postgres migrations: %w", err)
 	}
 
-	return pool, nil
+	return nil
 }

@@ -1,9 +1,12 @@
 package env
 
 import (
+	"net/url"
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/jackc/pgx/v5"
 )
 
 func TestTestDatabaseURL(t *testing.T) {
@@ -17,150 +20,192 @@ func TestTestDatabaseURL(t *testing.T) {
 	}
 }
 
-func TestLoad(t *testing.T) {
-	for _, tt := range []struct {
-		name       string
-		file       string
-		writeFile  bool
-		process    string
-		processSet bool
-		dotenvSet  bool
-		want       string
-		wantError  string
-	}{
-		{name: "process overrides dotenv", file: "DATABASE_URL=postgres://dotenv/example\n", writeFile: true, process: "postgres://process/example", processSet: true, want: "postgres://process/example"},
-		{name: "explicit empty process does not fall back", file: "DATABASE_URL=postgres://dotenv/example\n", writeFile: true, processSet: true, wantError: "DATABASE_URL is required"},
-		{name: "missing file with process value", process: "postgres://process/example", processSet: true, want: "postgres://process/example"},
-		{name: "missing database URL", wantError: "DATABASE_URL is required"},
-		{name: "dotenv missing database URL", file: "OTHER=value\n", writeFile: true, wantError: "DATABASE_URL is required"},
-		{name: "empty dotenv database URL", file: "DATABASE_URL=\n", writeFile: true, dotenvSet: true, wantError: "DATABASE_URL is required"},
-		{name: "malformed dotenv even with process value", file: "DATABASE_URL=\"unterminated\n", writeFile: true, process: "postgres://process/example", processSet: true, wantError: "read .env"},
-		{name: "quoted dotenv", file: "# local configuration\nDATABASE_URL=\"postgres://local/example?application_name=agent hub\" # comment\n", writeFile: true, dotenvSet: true, want: "postgres://local/example?application_name=agent hub"},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Chdir(t.TempDir())
-			// Setenv restores the original value (or absence) after an explicit unset too.
-			t.Setenv("DATABASE_URL", tt.process)
-			t.Setenv("OTHER", "")
-			if err := os.Unsetenv("OTHER"); err != nil {
+func configEnvironment(t *testing.T) {
+	t.Helper()
+	t.Chdir(t.TempDir())
+	for _, key := range []string{"PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "PGDATABASE", "PGSSLMODE", "ADMIN_TOKEN", "DATABASE_URL"} {
+		t.Setenv(key, "")
+		if err := os.Unsetenv(key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for key, value := range map[string]string{"PGHOST": "localhost", "PGUSER": "agent", "PGPASSWORD": "private-password", "PGDATABASE": "agent_hub"} {
+		t.Setenv(key, value)
+	}
+}
+
+func dotenv(t *testing.T, content string) {
+	t.Helper()
+	if err := os.WriteFile(".env", []byte(content), 0600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLoadDefaultsAndSafeURL(t *testing.T) {
+	for _, host := range []string{"localhost", "::1"} {
+		t.Run(host, func(t *testing.T) {
+			configEnvironment(t)
+			t.Setenv("PGHOST", host)
+			const special = "@:/?#% space"
+			t.Setenv("PGUSER", special)
+			t.Setenv("PGPASSWORD", special)
+			t.Setenv("PGDATABASE", special)
+			got, err := Load()
+			if err != nil {
 				t.Fatal(err)
 			}
-			if !tt.processSet {
-				if err := os.Unsetenv("DATABASE_URL"); err != nil {
-					t.Fatal(err)
-				}
+			parsed, err := url.Parse(got.DatabaseURL)
+			if err != nil {
+				t.Fatal("invalid derived URL")
 			}
-			if tt.writeFile {
-				if err := os.WriteFile(".env", []byte(tt.file), 0600); err != nil {
-					t.Fatal(err)
-				}
+			password, _ := parsed.User.Password()
+			if parsed.Hostname() != host || parsed.Port() != "5432" || parsed.User.Username() != special || password != special || parsed.Path != "/"+special || parsed.Query().Get("sslmode") != "require" || len(parsed.Query()) != 1 {
+				t.Fatal("URL components did not round trip")
 			}
-
-			got, err := Load()
-			if tt.wantError != "" {
-				if err == nil || !strings.Contains(err.Error(), tt.wantError) {
-					t.Fatalf("error = %v, want %q", err, tt.wantError)
-				}
-				if got != (Config{}) {
-					t.Fatalf("config on error = %+v, want zero value", got)
-				}
-			} else if err != nil || got.DatabaseURL != tt.want {
-				t.Fatalf("Load() = %+v, %v; want DatabaseURL %q", got, err, tt.want)
-			}
-			wantValue := tt.process
-			if !tt.processSet && tt.dotenvSet {
-				wantValue = tt.want
-			}
-			if value, exists := os.LookupEnv("DATABASE_URL"); value != wantValue || exists != (tt.processSet || tt.dotenvSet) {
-				t.Fatalf("process DATABASE_URL = %q, %v; want %q, %v", value, exists, wantValue, tt.processSet || tt.dotenvSet)
-			}
-			if tt.file == "OTHER=value\n" && os.Getenv("OTHER") != "value" {
-				t.Fatal("Load did not populate OTHER from .env")
+			connection, err := pgx.ParseConfig(got.DatabaseURL)
+			if err != nil || connection.Host != host || connection.User != special || connection.Password != special || connection.Database != special || connection.Port != 5432 {
+				t.Fatal("driver did not recover original components")
 			}
 		})
 	}
 }
 
-func TestLoadDoesNotExposeMalformedAdminToken(t *testing.T) {
-	t.Chdir(t.TempDir())
-	t.Setenv("DATABASE_URL", "postgres://test/example")
-	t.Setenv("ADMIN_TOKEN", "")
-	const secret = "private-admin-secret"
-	if err := os.WriteFile(".env", []byte("ADMIN_TOKEN=\""+secret+"\n"), 0600); err != nil {
-		t.Fatal(err)
+func TestLoadValidation(t *testing.T) {
+	for _, key := range []string{"PGHOST", "PGUSER", "PGPASSWORD", "PGDATABASE"} {
+		for _, unset := range []bool{false, true} {
+			t.Run(key+map[bool]string{true: " missing", false: " empty"}[unset], func(t *testing.T) {
+				configEnvironment(t)
+				t.Setenv(key, "")
+				if unset {
+					if err := os.Unsetenv(key); err != nil {
+						t.Fatal(err)
+					}
+				}
+				t.Setenv("DATABASE_URL", "postgres://ignored/legacy")
+				got, err := Load()
+				if err == nil || err.Error() != key+" is required" || got != (Config{}) {
+					t.Fatal("expected sanitized required-variable error, not legacy fallback")
+				}
+			})
+		}
 	}
-	if _, err := Load(); err == nil || strings.Contains(err.Error(), secret) {
-		t.Fatal("malformed configuration must fail without exposing secret values")
+	for _, key := range []string{"PGPORT", "PGSSLMODE"} {
+		values := []string{"", "0", "65536", "-1", "+5432", "1.5", "5432x", " 5432", "999999999999999999999999"}
+		if key == "PGSSLMODE" {
+			values = []string{"", "REQUIRE", "require&password=private-password", "unknown"}
+		}
+		for _, value := range values {
+			t.Run(key+value, func(t *testing.T) {
+				configEnvironment(t)
+				t.Setenv(key, value)
+				got, err := Load()
+				if err == nil || !strings.Contains(err.Error(), key) || strings.Contains(err.Error(), "private-password") || got != (Config{}) {
+					t.Fatal("expected sanitized validation error")
+				}
+			})
+		}
 	}
 }
 
-func TestAdminTokenLoad(t *testing.T) {
-	for _, test := range []struct {
-		name, file, process, want string
-		processSet                bool
-	}{
-		{name: "optional"},
-		{name: "dotenv", file: "ADMIN_TOKEN=dotenv-secret\n", want: "dotenv-secret"},
-		{name: "process precedence", file: "ADMIN_TOKEN=dotenv-secret\n", process: "process-secret", processSet: true, want: "process-secret"},
-		{name: "explicit empty disables", file: "ADMIN_TOKEN=dotenv-secret\n", processSet: true},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			t.Chdir(t.TempDir())
-			t.Setenv("DATABASE_URL", "postgres://test/example")
-			t.Setenv("ADMIN_TOKEN", test.process)
-			if !test.processSet {
-				if err := os.Unsetenv("ADMIN_TOKEN"); err != nil {
+func TestLoadValidOptions(t *testing.T) {
+	for _, mode := range []string{"disable", "allow", "prefer", "require", "verify-ca", "verify-full"} {
+		for _, port := range []string{"1", "5432", "65535"} {
+			t.Run(mode+port, func(t *testing.T) {
+				configEnvironment(t)
+				t.Setenv("PGSSLMODE", mode)
+				t.Setenv("PGPORT", port)
+				got, err := Load()
+				if err != nil {
 					t.Fatal(err)
 				}
-			}
-			if test.file != "" {
-				if err := os.WriteFile(".env", []byte(test.file), 0600); err != nil {
+				parsed, _ := url.Parse(got.DatabaseURL)
+				if parsed.Port() != port || parsed.Query().Get("sslmode") != mode {
+					t.Fatal("configured options not used")
+				}
+			})
+		}
+	}
+}
+
+func TestDotenvPrecedence(t *testing.T) {
+	for _, key := range []string{"PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "PGDATABASE", "PGSSLMODE", "ADMIN_TOKEN"} {
+		for _, source := range []string{"file", "process", "empty"} {
+			t.Run(key+source, func(t *testing.T) {
+				configEnvironment(t)
+				fileValue, processValue := "file-value", "process-value"
+				if key == "PGPORT" {
+					fileValue, processValue = "5433", "5434"
+				}
+				if key == "PGSSLMODE" {
+					fileValue, processValue = "disable", "verify-full"
+				}
+				dotenv(t, key+"=\""+fileValue+"\" # comment\n")
+				t.Setenv(key, processValue)
+				want := processValue
+				if source == "file" {
+					if err := os.Unsetenv(key); err != nil {
+						t.Fatal(err)
+					}
+					want = fileValue
+				} else if source == "empty" {
+					t.Setenv(key, "")
+					want = ""
+				}
+				got, err := Load()
+				if source == "empty" && key != "ADMIN_TOKEN" {
+					if err == nil || !strings.Contains(err.Error(), key) {
+						t.Fatal("explicit empty must not fall back to dotenv or defaults")
+					}
+				} else if err != nil {
 					t.Fatal(err)
 				}
-			}
+				if os.Getenv(key) != want {
+					t.Fatal("unexpected environment precedence")
+				}
+				if key == "ADMIN_TOKEN" && got.AdminToken != want {
+					t.Fatal("unexpected admin token configuration")
+				}
+			})
+		}
+	}
+}
+
+func TestLoadSanitizesDotenvErrors(t *testing.T) {
+	for _, key := range []string{"PGPASSWORD", "ADMIN_TOKEN"} {
+		t.Run(key, func(t *testing.T) {
+			configEnvironment(t)
+			dotenv(t, key+"=\"private-secret\n")
 			got, err := Load()
-			if err != nil || got.AdminToken != test.want {
-				t.Fatal("unexpected admin token configuration")
+			if err == nil || !strings.Contains(err.Error(), "read .env") || strings.Contains(err.Error(), "private-secret") || got != (Config{}) {
+				t.Fatal("malformed dotenv must fail without exposing secrets")
 			}
 		})
 	}
 }
 
 func TestLoadRejectsUnreadableDotenv(t *testing.T) {
-	t.Chdir(t.TempDir())
-	t.Setenv("DATABASE_URL", "postgres://process/example")
-	// A directory reliably causes a read error, even when tests run as root.
+	configEnvironment(t)
 	if err := os.Mkdir(".env", 0700); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "read .env") {
-		t.Fatalf("expected .env read error, got %v", err)
+		t.Fatal("expected sanitized read error")
 	}
 }
 
 func TestRepeatedLoadKeepsProcessValue(t *testing.T) {
-	t.Chdir(t.TempDir())
-	t.Setenv("DATABASE_URL", "")
-	if err := os.Unsetenv("DATABASE_URL"); err != nil {
+	configEnvironment(t)
+	if err := os.Unsetenv("PGHOST"); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(".env", []byte("DATABASE_URL=postgres://dotenv/example\n"), 0600); err != nil {
+	dotenv(t, "PGHOST=original\n")
+	first, err := Load()
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Load(); err != nil {
-		t.Fatal(err)
-	}
-	if got := os.Getenv("DATABASE_URL"); got != "postgres://dotenv/example" {
-		t.Fatalf("process DATABASE_URL = %q, want dotenv value", got)
-	}
-	if err := os.WriteFile(".env", []byte("DATABASE_URL=postgres://changed/example\n"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	got, err := Load()
-	if err != nil || got.DatabaseURL != "postgres://dotenv/example" {
-		t.Fatalf("repeated Load() = %+v, %v; want original dotenv value", got, err)
-	}
-	if value := os.Getenv("DATABASE_URL"); value != "postgres://dotenv/example" {
-		t.Fatalf("process DATABASE_URL = %q, want original dotenv value", value)
+	dotenv(t, "PGHOST=changed\n")
+	second, err := Load()
+	if err != nil || first != second || os.Getenv("PGHOST") != "original" {
+		t.Fatal("repeated load must preserve the populated process value")
 	}
 }

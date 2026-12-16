@@ -10,3 +10,4 @@ WORKDIR /app
 COPY --from=build /out/agents /agents
 EXPOSE 8080
 ENTRYPOINT ["/agents"]
+CMD ["run"]

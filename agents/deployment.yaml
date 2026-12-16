@@ -16,10 +16,19 @@ spec:
       labels:
         app: agents
     spec:
+      initContainers:
+      - name: agents-setup
+        image: docker.io/library/agents:v1
+        imagePullPolicy: IfNotPresent
+        args: ["setup"]
+        envFrom:
+        - secretRef:
+            name: agents-secrets
       containers:
       - name: agents
         image: docker.io/library/agents:v1
         imagePullPolicy: IfNotPresent
+        args: ["run"]
         ports:
         - name: http
           containerPort: 8080

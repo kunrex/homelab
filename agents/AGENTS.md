@@ -68,10 +68,15 @@
   Bearer token, not a UUID device credential. Empty/missing disables admin access (401); never log/expose tokens,
   including through dotenv parse errors. Admin middleware requires exactly one Authorization header and no body/query fallback.
 - `src/persistance`: keep this spelling. Own all Postgres initialization here.
-- `DATABASE_URL` is required by the config loader; `Init(databaseURL string)` opens and returns a `*pgxpool.Pool`
-  using pgx/v5, pings with a five-second timeout, then applies pending migrations before serving. Close on failure;
-  the caller owns `pool.Close()` on success. Keep connection/pool configuration and SQL queries in `src/persistance`.
-  Goose uses a temporary `pgx/v5/stdlib.OpenDBFromPool(pool)` SQL adapter; closing it does not close the pool.
+- Configuration requires nonempty `PGHOST`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`; `PGPORT` defaults to 5432
+  only when unset (numeric 1–65535), and `PGSSLMODE` defaults to require only when unset (disable, allow,
+  prefer, require, verify-ca, verify-full). Prefer can fall back to plaintext; require does not guarantee server
+  identity validation; recommend verify-full. Build the internal DatabaseURL safely with net/url and net.JoinHostPort;
+  no legacy connection-URL input fallback. Never expose credentials in validation or dotenv errors.
+- `Init(databaseURL string)` opens and returns a `*pgxpool.Pool` using pgx/v5 and pings with a five-second
+  timeout, with NO migrations or DDL. Close on failure; the caller owns `pool.Close()` on success.
+  `Setup(pool)` applies pending migrations using a temporary `pgx/v5/stdlib.OpenDBFromPool(pool)` SQL adapter;
+  closing the adapter does not close the pool. Keep connection/pool configuration and SQL queries in `src/persistance`.
 - `src/migrations`: embedded versioned Goose SQL with Up/Down; the runner only applies SQL to an existing database.
   Schema changes belong here, not inline initialization. Migration execution is separate from the ping timeout.
 - `src/controllers`: all HTTP handlers (including health), HTTP JSON decoding/validation, status codes, and responses.
@@ -195,8 +200,10 @@
   handlers/DB work. IDs are persistent enrollment UUIDs, never runtime IDs. Invalid UUID=400, absent client/host=404,
   DB failure=503; errors are generic JSON. Do not expose hashes/credentials or runtime availability in admin lists.
 - `GET /healthz` is liveness only; it must not query Postgres.
-- `src/main.go`: load config, pass its DatabaseURL to Postgres Init, defer pool.Close(),
-  construct the concrete shared device store and host/client/session runtime registries, construct AgentManager(sessions)
+- `src/main.go`: require exactly one command (`setup` or `run`) BEFORE config or database access.
+  Load config, pass its derived DatabaseURL to Postgres Init, defer pool.Close(). `setup` calls Setup and exits
+  without HTTP; `run` never migrates. Docker defaults to run; Kubernetes uses setup in an init container before run.
+  For run, construct the concrete shared device store and host/client/session runtime registries, construct AgentManager(sessions)
   and ClientManager, defer both Close() after deferring pool.Close() so transports stop first, construct routes, serve on :8080.
 - Keep function signatures and conditions on single lines. Use gofmt tabs and aligned literals.
 - Put a blank line before return statements preceded by other statements in the same block;

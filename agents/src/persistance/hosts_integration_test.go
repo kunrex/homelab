@@ -23,6 +23,23 @@ import (
 // integrationPool isolates all test tables in a unique schema, never a shared production schema.
 func integrationPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
+	pool := unmigratedIntegrationPool(t)
+	for range 2 {
+		if err := persistance.Setup(pool); err != nil {
+			t.Fatal("cannot apply integration migrations")
+		}
+	}
+	var versions int64
+	if err := pool.QueryRow(context.Background(), "SELECT count(*) FROM goose_db_version WHERE version_id IN (1, 2, 3) AND is_applied").Scan(&versions); err != nil || versions != 3 {
+		t.Fatal("initial migration was not tracked exactly once")
+	}
+
+	return pool
+}
+
+// unmigratedIntegrationPool connects to a fresh isolated schema without running Setup.
+func unmigratedIntegrationPool(t *testing.T) *pgxpool.Pool {
+	t.Helper()
 	databaseURL := env.TestDatabaseURL()
 	if databaseURL == "" {
 		t.Skip("PostgreSQL integration skipped: TEST_DATABASE_URL is not set")
@@ -64,18 +81,32 @@ func integrationPool(t *testing.T) *pgxpool.Pool {
 		t.Fatal("cannot initialize integration schema")
 	}
 	t.Cleanup(pool.Close)
-	// Initialization must be idempotent within the same schema.
+	// Connection initialization alone must also be repeatable.
 	again, err := persistance.Init(isolatedURL)
 	if err != nil {
 		t.Fatal("repeated initialization failed")
 	}
 	again.Close()
-	var versions int64
-	if err := pool.QueryRow(ctx, "SELECT count(*) FROM goose_db_version WHERE version_id IN (1, 2, 3) AND is_applied").Scan(&versions); err != nil || versions != 3 {
-		t.Fatal("initial migration was not tracked exactly once")
-	}
 
 	return pool
+}
+
+func TestInitDoesNotMigrateIntegration(t *testing.T) {
+	pool := unmigratedIntegrationPool(t)
+	ctx := context.Background()
+	var tables int
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM information_schema.tables WHERE table_schema = current_schema()").Scan(&tables); err != nil || tables != 0 {
+		t.Fatal("Init must not create schema tables or Goose metadata")
+	}
+	for range 2 {
+		if err := persistance.Setup(pool); err != nil {
+			t.Fatal("Setup failed")
+		}
+	}
+	var versions int
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM goose_db_version WHERE version_id IN (1, 2, 3) AND is_applied").Scan(&versions); err != nil || versions != 3 {
+		t.Fatal("Setup must apply all migrations exactly once and leave the pool open")
+	}
 }
 
 func TestHostEndpointsIntegration(t *testing.T) {

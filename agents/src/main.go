@@ -1,8 +1,10 @@
 package main
 
 import (
+	"errors"
 	"log"
 	"net/http"
+	"os"
 
 	"github.com/kunrex/homelab/agents/src/env"
 	"github.com/kunrex/homelab/agents/src/interactions"
@@ -14,12 +16,15 @@ import (
 )
 
 func main() {
-	if err := run(); err != nil {
+	if err := run(os.Args[1:]); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func run() error {
+func run(args []string) error {
+	if len(args) != 1 || (args[0] != "setup" && args[0] != "run") {
+		return errors.New("usage: agents <setup|run>")
+	}
 	config, err := env.Load()
 	if err != nil {
 		return err
@@ -30,6 +35,9 @@ func run() error {
 		return err
 	}
 	defer pool.Close()
+	if args[0] == "setup" {
+		return persistance.Setup(pool)
+	}
 
 	hosts := runtime.NewHostRegistry()
 	sessions := runtime.NewSessionRegistry()
